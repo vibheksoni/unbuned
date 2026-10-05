@@ -75,8 +75,18 @@ BUN_MARKER = b'// @bun'
 # and this pattern rejects markers that sit inside a string or a comment.
 MODULE_HEADER_RE = re.compile(rb'// @bun(?: [@\-a-zA-Z0-9_]+)*[ \t]*\r?\n')
 
+# The entry module keeps the shebang of the original script, so its region
+# starts with a shebang line between the NUL separator and the header line.
+ENTRY_MODULE_RE = re.compile(
+    b'\x00(#[^\r\n]*\r?\n)' + BUN_MARKER + rb'(?: [@\-a-zA-Z0-9_]+)*[ \t]*\r?\n'
+)
+
 
 BUN_TEXT_ENCODINGS = ('utf-16-le', 'utf-16-be')
+
+# A shebang sits in the gap between one module's body and the next header, so
+# only a short window behind the boundary has to be read to recover it.
+SHEBANG_SCAN_LIMIT = 256
 
 MODULE_HEADER_LINE_RE = re.compile(
     r'^// @bun(?: [@\-a-zA-Z0-9_]+)*[ \t]*\r?$', re.MULTILINE
@@ -258,7 +268,7 @@ NON_TEXT_CHARS = {
 
 BunModule = collections.namedtuple(
     'BunModule',
-    ['index', 'offset', 'size', 'header', 'cjs', 'bytecode', 'slug'],
+    ['index', 'offset', 'size', 'header', 'cjs', 'bytecode', 'slug', 'shebang'],
 )
 
 Section = collections.namedtuple(
@@ -778,10 +788,33 @@ def module_graph_names(extraction):
 
     names = {}
     for module in extraction.modules():
-        entry = index.get(module.offset)
+        entry = graph_entry_for_module(index, module)
         if entry is not None:
             names[module.offset] = _slug_from_graph_name(entry.name)
     return names
+
+
+def graph_entry_for_module(index, module):
+    """
+    Find the module graph record that describes one module.
+
+    The graph points at the first byte of a module's content, while the split
+    points at the header line that opens it. Those agree for every module
+    except the entry one, whose content begins with the shebang the split has
+    already peeled off, so the shebang's length is subtracted as a second
+    attempt before giving up.
+
+    Args:
+        index (dict): Offset to GraphFile mapping from `module_graph_index`.
+        module (BunModule): Module to resolve.
+
+    Returns:
+        GraphFile|None: The graph record, or None when the graph has none.
+    """
+    entry = index.get(module.offset)
+    if entry is not None or not module.shebang:
+        return entry
+    return index.get(module.offset - len(module.shebang))
 
 
 def module_graph_entry_name(extraction, region_offset):
@@ -1427,7 +1460,17 @@ def find_module_offsets(bundle):
             offsets.append(start)
         cursor = found
 
-    offsets.reverse()
+    cursor = len(bundle)
+    while cursor > 0:
+        found = bundle.rfind(b'\x00#!', 0, cursor)
+        if found < 0:
+            break
+        match = ENTRY_MODULE_RE.match(bundle, found)
+        if match is not None:
+            offsets.append(match.start(1) + len(match.group(1)))
+        cursor = found
+
+    offsets.sort()
 
     if bundle.startswith(BUN_MARKER) and MODULE_HEADER_RE.match(bundle, 0):
         offsets.insert(0, 0)
@@ -1481,6 +1524,15 @@ def read_module_headers(bundle, offsets, js_end, encoding=None):
     """
     Read the header line of every module without copying module bodies.
 
+    A module body ends where the next header begins, but a plain bundle puts a
+    one byte NUL separator in that gap and every header offset already points
+    past it, and the entry module keeps a shebang ahead of its own header in
+    the same place. Both are peeled off the end of the preceding module and
+    the shebang is handed to the module it introduces, so each written module
+    is source text on its own rather than a slice of the raw delimiter scheme.
+    Wide bundles separate modules with line breaks and carry no separator
+    byte, but the same shebang scan still applies to them.
+
     Args:
         bundle (bytes|mmap): JavaScript region.
         offsets (list): Module header offsets.
@@ -1488,23 +1540,42 @@ def read_module_headers(bundle, offsets, js_end, encoding=None):
         encoding (str|None): Text encoding, None for plain bytes.
 
     Returns:
-        list: Tuples of (offset, size, header, cjs, bytecode) in file order.
+        list: Tuples of (offset, size, header, cjs, bytecode, shebang) in file
+            order.
     """
     headers = []
     newline_bytes = encode_for(b'\n', encoding)
     cjs_marker = encode_for(b'@bun-cjs', encoding)
     bytecode_marker = encode_for(b'@bytecode', encoding)
+    separator = b'' if encoding else b'\x00'
     limits = offsets[1:] + [js_end]
-    for start, limit in zip(offsets, limits):
-        newline = bundle.find(newline_bytes, start, limit)
-        header = bytes(bundle[start:newline if newline != -1 else limit]).strip()
+    pending = b''
+    for index, (start, limit) in enumerate(zip(offsets, limits)):
+        shebang = pending
+        pending = b''
+        end = limit
+        if index + 1 < len(offsets) and end > start:
+            window = min(SHEBANG_SCAN_LIMIT, end - start)
+            tail = bytes(bundle[end - window:end])
+            lines = tail.decode(encoding or 'utf-8', 'replace').split('\n')
+            last_line = lines[-2] if lines[-1] == '' else lines[-1]
+            shebang_text = last_line.lstrip('\x00')
+            if shebang_text.startswith('#!'):
+                pending = encode_for(shebang_text + '\n', encoding)
+                end -= len(last_line) * text_step(encoding) + len(newline_bytes)
+            if separator and end - start > len(separator):
+                if bytes(bundle[end - len(separator):end]) == separator:
+                    end -= len(separator)
+        newline = bundle.find(newline_bytes, start, end)
+        header = bytes(bundle[start:newline if newline != -1 else end]).strip()
         headers.append(
             (
                 start,
-                limit - start,
+                end - start,
                 header,
                 cjs_marker in header,
                 bytecode_marker in header,
+                shebang,
             )
         )
     return headers
@@ -1526,7 +1597,7 @@ def build_modules(bundle, headers, encoding=None):
         list[BunModule]: Modules in file order.
     """
     modules = []
-    for index, (offset, size, header, cjs, bytecode) in enumerate(headers):
+    for index, (offset, size, header, cjs, bytecode, shebang) in enumerate(headers):
         head = decode_text(bytes(bundle[offset:offset + min(size, 8192)]), encoding)
         modules.append(
             BunModule(
@@ -1537,6 +1608,7 @@ def build_modules(bundle, headers, encoding=None):
                 cjs=cjs,
                 bytecode=bytecode,
                 slug=derive_slug(head, index),
+                shebang=shebang,
             )
         )
     return modules
@@ -1986,16 +2058,20 @@ def write_modules(extraction, output_dir, quiet=False, formatter=None):
     graph_index = module_graph_index(extraction)
     for module in extraction.modules():
         extension = '.cjs' if module.cjs else '.js'
-        graph_entry = graph_index.get(module.offset)
+        graph_entry = graph_entry_for_module(graph_index, module)
         slug = _slug_from_graph_name(graph_entry.name) if graph_entry is not None else module.slug
         name = '%04d-%s%s' % (module.index, slug, extension)
         path = modules_dir / name
 
         start = extraction.js_offset + module.offset
-        payload = decode_text(extraction.js[module.offset:module.offset + module.size],
-                              extraction.encoding)
+        payload = decode_text(
+            module.shebang + extraction.js[module.offset:module.offset + module.size],
+            extraction.encoding,
+        )
         if formatter is not None:
             payload = formatter(payload)
+        header_end = payload.find(b'\n')
+        embedded = header_end >= 0 and payload[header_end + 1:header_end + 2] == b'\x00'
         with open(str(path), 'wb') as handle:
             handle.write(payload)
 
@@ -2012,6 +2088,10 @@ def write_modules(extraction, output_dir, quiet=False, formatter=None):
                 ),
                 'cjs': module.cjs,
                 'bytecode': module.bytecode,
+                'shebang': decode_text(module.shebang, extraction.encoding).decode(
+                    'utf-8', 'replace'
+                ) or None,
+                'embedded_asset': embedded,
                 'name': graph_name.decode('utf-8', 'replace') if graph_name else None,
             }
         )
@@ -2867,6 +2947,13 @@ def build_formatter(indent='  ', wrap_at=0):
     UTF-8 survive a decode/encode round trip untouched. That keeps formatting
     from ever being the reason an extraction fails or loses data.
 
+    A bundle is not one program. Between two NUL separators sits either a
+    module, which starts with Bun's own header, or the raw payload of a module
+    that Bun stored with a file loader, such as a tree-sitter query or a
+    stylesheet. Re-indenting the second kind edits text that is not code, so
+    only the pieces that begin a module are formatted and every separator is
+    put back untouched.
+
     Args:
         indent (str): One level of indentation.
         wrap_at (int): Soft wrap width for argument lists, 0 disables wrapping.
@@ -2874,10 +2961,59 @@ def build_formatter(indent='  ', wrap_at=0):
     Returns:
         callable: Function mapping raw bytes to formatted bytes.
     """
-    def format_bytes(payload):
-        text = payload.decode('utf-8', 'surrogateescape')
+    def beautify(chunk):
+        """
+        Re-indent one run of module source, keeping any shebang intact.
+
+        A shebang is an interpreter line rather than a comment, and spacing it
+        out the way a comment gets spaced turns a working line into one the
+        operating system cannot use, so it is copied across untouched.
+
+        Args:
+            chunk (bytes): Raw module bytes.
+
+        Returns:
+            bytes: The same module, formatted.
+        """
+        prefix = b''
+        if chunk.startswith(b'#!'):
+            cut = chunk.find(b'\n')
+            if cut >= 0:
+                prefix = chunk[:cut + 1]
+                chunk = chunk[cut + 1:]
+        text = chunk.decode('utf-8', 'surrogateescape')
         formatted = beautify_js(text, indent=indent, wrap_at=wrap_at)
-        return formatted.encode('utf-8', 'surrogateescape')
+        return prefix + formatted.encode('utf-8', 'surrogateescape')
+
+    def is_code(chunk):
+        """
+        Report whether a run between separators holds module source.
+
+        Args:
+            chunk (bytes): One piece of a split bundle.
+
+        Returns:
+            bool: True when the piece opens a module rather than continuing one.
+        """
+        return chunk.startswith(BUN_MARKER) or chunk.startswith(b'#!')
+
+    def format_bytes(payload):
+        """
+        Format every module in a bundle and leave its payloads alone.
+
+        Args:
+            payload (bytes): Raw bundle or module bytes.
+
+        Returns:
+            bytes: The same bytes with each module re-indented.
+        """
+        pieces = payload.split(b'\x00')
+        rebuilt = []
+        for index, piece in enumerate(pieces):
+            if index:
+                rebuilt.append(b'\x00')
+            rebuilt.append(beautify(piece) if is_code(piece) else piece)
+        return b''.join(rebuilt)
 
     return format_bytes
 

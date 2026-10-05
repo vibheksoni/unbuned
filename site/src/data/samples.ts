@@ -1,4 +1,4 @@
-export type Mark = 'claude' | 'factory' | 'freebuff' | 'slate';
+export type Mark = 'claude' | 'cline' | 'factory' | 'freebuff' | 'slate';
 
 export interface Sample {
   id: string;
@@ -39,9 +39,18 @@ export const samples: Sample[] = [
     name: 'Freebuff',
     vendor: 'Freebuff',
     mark: 'freebuff',
-    meta: 'freebuff · 11.4 MB · 1 file',
-    note: 'The telemetry, model routing and product flows that ship inside the desktop app.',
+    meta: 'freebuff.exe · 7.4 MB · 1 file · 1,241 sources',
+    note: 'Minified down to a single module, and its source map puts all 1,241 original files back.',
     href: blob('output/freebuff/freebuff.js'),
+  },
+  {
+    id: 'cline',
+    name: 'Cline CLI',
+    vendor: 'Cline',
+    mark: 'cline',
+    meta: 'cline.exe · 18.4 MB · 212 files',
+    note: 'Unbundled, with every chunk named the way Bun recorded it and a shebang on the entry.',
+    href: blob('output/cline/cline.js'),
   },
   {
     id: 'slate',

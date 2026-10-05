@@ -60,7 +60,7 @@ Examples:
 ```bash
 python unbuned.py droid.exe
 python unbuned.py claude.exe
-python unbuned.py freebuff
+python unbuned.py cline.exe
 ```
 
 Output lands here:
@@ -581,11 +581,57 @@ That is 5,623 files and 364 MB: 623 bundled chunks named from the graph
 and the `SKILL.md` files, and 4,914 original sources. The full tree is
 untracked because it is large; regenerate it with the command above.
 
-### 3. Freebuff (`freebuff`)
+### 3. Freebuff Desktop (`freebuff.exe`), 0.0.90
 
-- **Extracted:** 11.4 MB of JavaScript
-- **Contains:** telemetry events, model routing, product and CLI flows
+- **Extracted:** 7.4 MB of JavaScript, 1 compiled module
+- **Contains:** the whole agent runtime, analytics, product and CLI flows
 - **Location:** [`output/freebuff/freebuff.js`](output/freebuff/freebuff.js)
+- **Source binary:** 142,377,472 bytes, `.bun` section of 26,960,459 bytes
+
+This build is the exact opposite of the Cline sample below, and that is the
+point. Freebuff ships a **pre-bundled, minified** executable: one `// @bun`
+header, one module, one continuous 7.4 MB file of short mangled identifiers
+(`zUA`, `xH`, `G8A`). A tool that only learned to split bundles would have
+nothing to split here, and a tool that reported "1 module" without checking
+would look broken rather than correct.
+
+So the bundle carries a source map, and `--sources` turns it into the real
+project:
+
+```bash
+python unbuned.py freebuff.exe -o output/freebuff/full --all --format
+```
+
+```text
+Modules: 1 files in output\freebuff\full\modules
+Assets: 22 files in output\freebuff\full\assets [decompressed]
+Asset names from module graph: 22 of 22
+Referenced asset names: 0
+Sources: 1241 files in output\freebuff\full\sources from 1 source maps [decompressed]
+Original source bytes: 13,456,751
+```
+
+1,241 original sources, 13.5 MB of TypeScript recovered from a 7.4 MB minified
+bundle: 681 `.js`, 383 `.ts`, 109 `.tsx`, 66 `.mjs`, 2 `.cjs` and one `.json`,
+written out under the real project layout (`src/`, `common/`, `packages/`,
+`sdk/`, `node_modules/`) with a `sources.json` index recording the original
+path, section offset and section length of every one.
+
+The 22 assets come back with real names because the graph names them, and they
+say exactly what this binary is: five tree-sitter grammar WASM modules,
+fifteen tree-sitter query files, the OpenTUI terminal DLL, and a bundled
+`ripgrep`.
+
+```text
+0001-tree-sitter-javascript-nd0q4pe9.wasm    0011-opentui-f2aygf4h.dll
+0003-tree-sitter-typescript-zxjzwt75.wasm    0021-rg-maqk0g78.exe
+0005-tree-sitter-markdown-411r6y9b.wasm      0000-highlights-ghv9g403.scm
+```
+
+The recovered sources are the ones that were compiled in, not a guess. Sampling
+39 of the 1,241 files and testing their string literals against the minified
+bundle finds 135 of 320 present verbatim, with the rest dropped or inlined by
+the minifier.
 
 ### 4. Slate (`slate.exe`), proprietary
 
@@ -673,12 +719,77 @@ between the two is inside a string and the file still parses. See
 [Limitations](#limitations) for why that is left alone rather than special
 cased.
 
+### 7. Cline CLI (`cline.exe`), 3.0.68
+
+- **Extracted:** 18.4 MB of JavaScript, 212 compiled modules
+- **Contains:** the entire agent CLI, its TUI, and every tool it registers
+- **Location:** [`output/cline/cline.js`](output/cline/cline.js)
+- **Source binary:** 111,861,432 bytes, `.bun` section of 25,762,269 bytes
+
+Cline is the opposite end of the spectrum from Freebuff: an **unbundled** build
+with 212 separate ESM modules and 50 of them in the entry point's static import
+closure. It is also the sample that produced the most bugs in this extractor,
+because it is the first real binary whose module bodies are not cleanly
+delimited.
+
+Every module in a plain bundle is followed by a one byte NUL separator, and
+`unbuned` used to keep that byte as part of the module. The two entry-adjacent
+headers, which are written as `};\n\0#!/usr/bin/env bun\n// @bun`, hid the
+real start of the next module behind a shebang that no module header pattern
+could see. Three fixes came out of this target:
+
+- the trailing separator byte is peeled off every module body
+- a shebang before a header is recognised, recorded as that module's own
+  prefix, and written back out ahead of it
+- the formatter leaves a shebang alone instead of reindenting it into
+  `#!/usr/bin / env bun`
+
+The third one was the nastiest, because the formatter had been quietly
+rewriting embedded payloads. The bundle contains tree-sitter query files as
+raw bytes, and `build_formatter` was inserting spaces into their URL literals.
+Splitting the text on NUL and only reformatting the pieces that are actually
+JavaScript fixed it:
+
+```text
+# before, mangled by the formatter
+"; Query from: https: //raw.githubusercontent.com/tree-sitter/..."
+
+# after
+"; Query from: https://raw.githubusercontent.com/tree-sitter/..."
+```
+
+That payload is also the one module of 212 that does not parse with
+`node --check`, and it should not: it is a tree-sitter query file carried as a
+`file` loader module, not JavaScript. `unbuned` flags it `embedded_asset` in
+`manifest.json` so you know the parse failure is the data, not the extraction.
+The other 211 modules parse clean.
+
+The whole thing reassembles byte for byte:
+
+```text
+modules: 212
+js length: 18386663
+rebuilt length: 18386663
+identical: True
+graph named modules: 212
+```
+
+Write the module tree back out with `B:/~BUN/root/` rewritten to `./` and the
+13 assets beside it, and the extracted CLI answers `--version` with the same
+`3.0.68` as the real binary. All 19 read-only invocations tried against it
+(`--version`, `--help`, and a `--help` on each subcommand) produced byte
+identical output with matching exit codes.
+
+```bash
+python unbuned.py cline.exe -o output/cline/full --all --format
+```
+
 These samples are the proof point. `unbuned` is built to rip useful code out of
 real shipped Bun executables, not just synthetic fixtures.
 
 ## Why These Samples Matter
 
-Reverse-engineering tools live or die on credibility. Including extracted bundles from Droid, Claude Code, Slate, the Claude Agent SDK, Freebuff, and the Amp CLI makes the value concrete:
+Reverse-engineering tools live or die on credibility. Including extracted bundles from Droid, Claude Code, Slate, the Claude Agent SDK, Freebuff, the Amp CLI and Cline makes the value concrete:
 
 - you can inspect real output before running the tool
 - you can use the repo as a search surface for Bun internals

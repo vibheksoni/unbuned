@@ -28,6 +28,14 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
   )
 }
 {
+  mark === 'cline' && (
+    <svg class={className} viewBox="0 0 225 225" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M60 45h35a55 55 0 0 1 0 110h-8l52 25h-30L50 155h-10v25H10V45Zm30 26v58h5a29 29 0 0 0 0-58Z" />
+      <path fill="currentColor" d="M160 95a12 12 0 1 1 0 24 12 12 0 0 1 0-24Zm35 40a12 12 0 1 1 0 24 12 12 0 0 1 0-24Z" />
+    </svg>
+  )
+}
+{
   mark === 'slate' && (
     <svg class={className} viewBox="0 0 225 225" aria-hidden="true" focusable="false">
       <path fill="currentColor" d="M125 179H35V46L125 179ZM52.7246 163.833H96.9258L52.7246 97.333V163.833Z" />

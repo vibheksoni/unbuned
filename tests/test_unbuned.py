@@ -446,11 +446,108 @@ class ModuleSplitTests(unittest.TestCase):
         source = b"// @bun\nvar a = 1;\n\x00// @bun @bytecode\nvar b = 2;\n" + bytes(range(1, 90))
         extraction = self.split(source)
 
-        rebuilt = b"".join(
-            extraction.js[module.offset:module.offset + module.size]
-            for module in extraction.modules()
-        )
+        rebuilt = self.reassemble(extraction)
         self.assertEqual(rebuilt, extraction.js)
+
+    def reassemble(self, extraction):
+        """
+        Rebuild the bundle from its modules plus the delimiters.
+
+        Args:
+            extraction (Extraction): Completed extraction.
+
+        Returns:
+            bytes: The bundle as the module list describes it.
+        """
+        parts = [
+            module.shebang
+            + extraction.js[module.offset:module.offset + module.size]
+            for module in extraction.modules()
+        ]
+        return b"\x00".join(parts)
+
+    def test_module_bodies_carry_no_separator_byte(self):
+        source = (
+            b"// @bun\nvar a = 1;\n\x00"
+            b"// @bun\nvar b = 2;\n\x00"
+            b"// @bun\nvar c = 3;\n"
+        ) + bytes(range(1, 90))
+        extraction = self.split(source)
+
+        for module in extraction.modules():
+            body = extraction.js[module.offset:module.offset + module.size]
+            self.assertNotIn(b"\x00", body)
+
+    def test_entry_module_shebang_is_its_own_prefix(self):
+        source = (
+            b"// @bun\nvar a = 1;\n\x00"
+            b"#!/usr/bin/env bun\n// @bun\nvar b = 2;\n"
+        ) + bytes(range(1, 90))
+        extraction = self.split(source)
+
+        modules = extraction.modules()
+        self.assertEqual(len(modules), 2)
+        self.assertEqual(modules[0].shebang, b"")
+        self.assertEqual(modules[1].shebang, b"#!/usr/bin/env bun\n")
+        self.assertEqual(modules[1].header, b"// @bun")
+        self.assertTrue(extraction.js[modules[0].offset:modules[0].offset + modules[0].size].endswith(b"var a = 1;\n"))
+        self.assertEqual(self.reassemble(extraction), extraction.js)
+
+    def test_written_modules_are_separate_source_files(self):
+        source = (
+            b"// @bun\nvar a = 1;\n\x00"
+            b"#!/usr/bin/env bun\n// @bun\nvar b = 2;\n"
+        ) + bytes(range(1, 90))
+        extraction = self.split(source)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / "out"
+            written, manifest = unbuned.write_modules(extraction, output, quiet=True)
+            bodies = [path.read_bytes() for path in written if path.suffix == ".js"]
+
+        self.assertEqual(len(bodies), 2)
+        for body in bodies:
+            self.assertNotIn(b"\x00", body)
+        self.assertTrue(bodies[1].startswith(b"#!/usr/bin/env bun\n// @bun\nvar b = 2;\n"))
+        self.assertEqual(manifest["modules"][1]["shebang"], "#!/usr/bin/env bun\n")
+        self.assertIsNone(manifest["modules"][0]["shebang"])
+
+    def test_graph_record_is_found_for_a_shebang_entry_module(self):
+        shebang = b"#!/usr/bin/env bun\n"
+        first = b"// @bun\nvar a = 1;\n\x00"
+        second = shebang + b"// @bun\nvar b = 2;\n"
+        entries = [
+            (b"B:/~BUN/root/first.js\x00", first, 1, 1, 0, 0),
+            (b"B:/~BUN/root/cline\x00", second, 1, 1, 0, 0),
+        ]
+        blob, *_rest = build_graph(entries)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            fixture = root / "sample.exe"
+            fixture.write_bytes(build_pe_fixture(blob))
+            extraction, error = unbuned.extract_bundle(fixture)
+            self.assertIsNone(error)
+            index = unbuned.module_graph_index(extraction)
+            entry = unbuned.graph_entry_for_module(index, extraction.modules()[1])
+
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.name, b"B:/~BUN/root/cline")
+
+    def test_module_carrying_an_embedded_payload_is_flagged(self):
+        payload = b"; Query from: https://example.invalid/queries/highlights.scm\n"
+        source = b"// @bun\nvar a = 1;\n\x00// @bun\n\x00" + payload
+        extraction = self.split(source + bytes(range(1, 90)))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / "out"
+            written, manifest = unbuned.write_modules(
+                extraction, output, quiet=True, formatter=unbuned.build_formatter()
+            )
+            bodies = [path.read_bytes() for path in written if path.suffix == ".js"]
+
+        self.assertFalse(manifest["modules"][0]["embedded_asset"])
+        self.assertTrue(manifest["modules"][1]["embedded_asset"])
+        self.assertTrue(bodies[1][bodies[1].index(b"\x00") + 1:].startswith(payload))
 
     def test_marker_inside_a_string_is_not_a_module(self):
         source = b'// @bun\nvar s = "// @bun\\nnot a header";\nvar t = 1;\n' + bytes(range(1, 90))
@@ -1108,6 +1205,42 @@ class FormatterEscapingTests(unittest.TestCase):
             "".join(source.split()),
             "".join(formatted.split()),
         )
+
+
+class BundledFormatterTests(unittest.TestCase):
+    """The formatter must re-indent modules and leave payloads alone."""
+
+    def test_payload_between_separators_is_left_untouched(self):
+        formatter = unbuned.build_formatter()
+        payload = b"; Query from: https://example.invalid/queries\n; Variables\n"
+        source = b"// @bun\nvar a=1\n\x00" + payload
+
+        result = formatter(source)
+
+        self.assertEqual(result[result.index(b"\x00"):], b"\x00" + payload)
+        self.assertIn(b"var a = 1", result)
+
+    def test_every_separator_survives_a_multi_module_bundle(self):
+        formatter = unbuned.build_formatter()
+        source = (
+            b"// @bun\nvar a=1\n\x00"
+            b"// @bun\nvar b=2\n\x00"
+            b"// @bun\nvar c=3\n"
+        )
+
+        result = formatter(source)
+
+        self.assertEqual(result.count(b"\x00"), 2)
+        self.assertTrue(result.endswith(b"var c = 3\n"))
+
+    def test_a_shebang_leads_its_module_through_the_formatter(self):
+        formatter = unbuned.build_formatter()
+        source = b"#!/usr/bin/env bun\n// @bun\nfunction f(){return 1}\n"
+
+        result = formatter(source)
+
+        self.assertTrue(result.startswith(b"#!/usr/bin/env bun\n// @bun\n"))
+        self.assertIn(b"return 1", result)
 
 
 class Utf16BundleTests(unittest.TestCase):
