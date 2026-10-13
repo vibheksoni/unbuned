@@ -59,7 +59,7 @@ Examples:
 
 ```bash
 python unbuned.py droid.exe
-python unbuned.py claude.exe
+python unbuned.py amp.exe
 python unbuned.py cline.exe
 ```
 
@@ -91,9 +91,9 @@ output/<executable-name>/<executable-name>.js
 | `-q`, `--quiet` | Suppress progress output |
 
 ```bash
-python unbuned.py claude.exe --inspect
-python unbuned.py claude.exe -a
-python unbuned.py claude.exe --inspect --json | jq .module_count
+python unbuned.py droid.exe --inspect
+python unbuned.py droid.exe -a
+python unbuned.py droid.exe --inspect --json | jq .module_count
 ```
 
 ## Everything In One Dump
@@ -101,17 +101,17 @@ python unbuned.py claude.exe --inspect --json | jq .module_count
 `--all` walks the whole bundle and writes a tree:
 
 ```text
-output/claude/claude.js            merged JavaScript
-output/claude/manifest.json        module offsets, sizes, flags
-output/claude/modules/             one file per compiled module
-output/claude/sources/             original sources, in their real tree
-output/claude/sources/sources.json which chunk each source came from
-output/claude/assets/              embedded non-JavaScript assets
-output/claude/assets/assets.json   frame offsets, sizes, kinds
-output/claude/claude.bytecode-*.bin the JSC bytecode regions
+output/droid/droid.js              merged JavaScript
+output/droid/manifest.json         module offsets, sizes, flags
+output/droid/modules/              one file per compiled module
+output/droid/sources/              original sources, in their real tree
+output/droid/sources/sources.json  which chunk each source came from
+output/droid/assets/               embedded non-JavaScript assets
+output/droid/assets/assets.json    frame offsets, sizes, kinds
+output/droid/bytecode/             the JSC bytecode, one blob per module
 ```
 
-On `claude.exe` that is 2,299 files in about three seconds.
+On `droid.exe` that is 6,232 files in about four and a half seconds.
 
 ---
 
@@ -152,14 +152,14 @@ each introduced by a `// @bun` header line. `--modules` writes them out
 separately so you can grep, diff, and open them individually:
 
 ```bash
-python unbuned.py claude.exe -m
+python unbuned.py droid.exe -m
 ```
 
 ```text
-output/claude/claude.js            40,913,893 bytes, all modules concatenated
-output/claude/manifest.json         offsets, sizes, flags, file names
-output/claude/modules/0000-chunk-6w5pag2z.js
-output/claude/modules/0006-cli.js
+output/droid/droid.js              19,799,652 bytes, all modules concatenated
+output/droid/manifest.json         offsets, sizes, flags, file names
+output/droid/modules/0000-chunk-m0vzr57a.js
+output/droid/modules/0008-droid.js
 ...
 ```
 
@@ -213,16 +213,16 @@ where that module's text begins in the bundle, and matching a module to its
 name is a dict lookup rather than a guess:
 
 ```text
-modules named from module graph: 2156 of 2156
+modules named from module graph: 623 of 623
 ```
 
-The graph also answers questions the bundle text cannot. For `claude.exe`:
+The graph also answers questions the bundle text cannot. For `droid.exe`:
 
 ```text
-Module graph: 2384 embedded files
-Entry point: B:/~BUN/root/cli
-Startup modules: 7 in the entry point's static import closure
-Graph loaders: 2156 jsx, 140 file, 87 binary, 1 text
+Module graph: 706 embedded files
+Entry point: B:/~BUN/root/droid
+Startup modules: 9 in the entry point's static import closure
+Graph loaders: 623 jsx, 43 binary, 40 file
 ```
 
 `entry_point_id` and the startup count come from the same header, and the
@@ -243,14 +243,14 @@ Bun ships minified code, and minified code is one enormous line per module.
 readable without installing anything:
 
 ```bash
-python unbuned.py claude.exe --format
-python unbuned.py claude.exe --format --indent 4 --wrap-at 120
-python unbuned.py claude.exe --all --format
+python unbuned.py droid.exe --format
+python unbuned.py droid.exe --format --indent 4 --wrap-at 120
+python unbuned.py droid.exe --all --format
 ```
 
 ```text
-Extracted: output/claude/claude.js
-Size: 40,913,893 bytes (formatted)
+Extracted: output/droid/droid.js
+Size: 19,799,652 bytes (formatted)
 ```
 
 ### Why It Is Built In
@@ -277,7 +277,7 @@ That guarantee is checked two ways. The test suite pins the cases that used to
 break it: a quote that must not pair across code, a regular expression that
 starts with `=`, a division that must not be scanned for a pattern, and a
 template literal that has to survive a run of minified code in front of it. On
-top of that, the whole 40 MB `claude.exe` bundle is formatted end to end and
+top of that, a whole 40 MB production bundle is formatted end to end and
 compared, module by module, and every module is then parsed as an ECMAScript
 module by node itself.
 
@@ -308,10 +308,9 @@ node --check --input-type=module < module.js
   cannot push everything after it deeper and deeper
 
 It preserves the author's own line breaks where they exist and is deliberately
-conservative about the rest. On `claude.exe` the whole 40 MB bundle formats in
-about 21 seconds, every one of the 2156 modules comes back with its content
-untouched, and every module is then parsed as an ECMAScript module by node
-itself.
+conservative about the rest. On `droid.exe` the whole 19.8 MB bundle formats
+into 30.7 MB in under ten seconds, and the result is identical to the extracted
+bundle once whitespace is collapsed.
 
 The trade-offs are honest ones:
 
@@ -327,7 +326,7 @@ When a binary is built with `--bytecode`, the JavaScript you extract is the
 and that is what actually executes at runtime. `unbuned` reports this:
 
 ```text
-Bytecode: JSC bytecode is embedded; 2156 of 2156 modules execute bytecode, not the source above
+Bytecode: JSC bytecode is embedded; 623 of 623 modules execute bytecode, not the source above
 ```
 
 Use `--bytecode` to write the bytecode out. It writes one blob per module into
@@ -335,13 +334,14 @@ Use `--bytecode` to write the bytecode out. It writes one blob per module into
 already records for each file:
 
 ```text
-Bytecode blobs: 2164 modules, 89027160 bytes of bytecode addressed by the graph
+Bytecode blobs: 610 modules, 44959792 bytes of bytecode addressed by the graph
 ```
 
 Slicing the section into a "head" before the JavaScript and a "tail" after it,
 which is what this used to do, produces blobs that are mostly the module graph
-and the source rather than bytecode. On `claude.exe` that head was about
-109 MB of mostly metadata. The pointer-driven path writes 2164 real blobs and
+and the source rather than bytecode. On one large binary that head was about
+109 MB of mostly metadata. The pointer-driven path writes one real blob per
+module (610 of them for `droid.exe`) and
 `bytecode/index.json`, and falls back to head and tail only when a binary's
 graph carries no pointers at all.
 
@@ -353,7 +353,7 @@ magic and version       | version      | declared length
 ```
 
 The declared length matches the graph's recorded length for every module in
-`claude.exe`, which is a useful integrity check on the extraction.
+the binaries tested so far, which is a useful integrity check on the extraction.
 
 Each module's own string pool is read too and recorded per module. In practice
 those pools are dominated by JavaScriptCore runtime names such as `generator`,
@@ -375,21 +375,21 @@ Zstandard frames inside the same section and never appear in the source at
 all. `--assets` finds and extracts them:
 
 ```bash
-python unbuned.py claude.exe --assets
+python unbuned.py droid.exe --assets
 ```
 
 ```text
-Assets: 138 files in output/claude/assets [decompressed]
-Asset names from module graph: 138 of 138
-Referenced asset names: 144
+Assets: 80 files in output/droid/assets [decompressed]
+Asset names from module graph: 80 of 80
+Referenced asset names: 1
 ```
 
-`claude.exe` turns out to ship 138 of them, about 10 MB decompressed: skill
-definitions with YAML front matter, HTML templates, and vendored browser
-bundles.
+`droid.exe` turns out to ship 80 of them, about 88 MB: native helpers such as
+`rg.exe` and `keytar`, the `rust_pty` libraries for four platforms, and the
+`SKILL.md` files its agent reads.
 
 Their names come from the module graph, which records the real path for every
-embedded file, so all 138 are named exactly. Two suffixes are Bun's plumbing
+embedded file, so all 80 are named exactly. Two suffixes are Bun's plumbing
 rather than part of the name and are removed: the trailing `.zst` that marks
 the compressed frame, and the `.txt` Bun appends to keep a non-text asset on
 its text pipeline. The content hash stays, because it is part of the name the
@@ -397,9 +397,8 @@ bundler recorded and dropping it would collide distinct assets that share a
 stem:
 
 ```text
-B:/~BUN/root/template.html-fb05d44d.txt.zst   ->  template.html-fb05d44d.html
-B:/~BUN/root/SKILL-f2840619.md.zst            ->  SKILL-f2840619.md
-B:/~BUN/root/chart.umd.min.js                 ->  chart.umd.min.js
+B:/~BUN/root/<name>.html-<hash>.txt.zst   ->  <name>.html-<hash>.html
+B:/~BUN/root/<name>.md-<hash>.zst         ->  <name>.md-<hash>.md
 ```
 
 Not every embedded file is compressed. `droid.exe` stores its native
@@ -489,9 +488,9 @@ The same file often backs more than one chunk. Those are written once and
 listed in `sources/sources.json` under `duplicate`, alongside the chunk each
 copy came from, so nothing is silently overwritten.
 
-Not every build carries them. `claude.exe` embeds no source maps, so
-`--sources` reports nothing there, and that is a property of the binary
-rather than a failure.
+Not every build carries them. A binary compiled without source maps makes
+`--sources` report nothing, and that is a property of the binary rather than
+a failure.
 
 ---
 
@@ -516,52 +515,17 @@ The extracted JavaScript will be saved to `output/<executable-name>/<executable-
 
 ## Real-World Samples
 
-Extracted bundles from real Bun applications are committed under
-[`output/`](output/claude/claude.js) so you can see exactly what `unbuned` pulls
-out of production binaries before running it yourself.
+These are real Bun applications `unbuned` has been run against. The
+extractions themselves are not committed, because they are other people's
+code. Every number below can be reproduced locally with the command shown.
 
-### 1. Claude Code (`claude.exe`) in full
+### 1. Factory Droid CLI (`droid.exe`)
 
-The most complete run, produced by one command:
-
-```bash
-python unbuned.py claude.exe -o output/claude/full --all --format
-```
-
-| | |
-|---|---|
-| Executable | 247.7 MB PE64, `.bun` section of 153.9 MB |
-| JavaScript | 40.9 MB, 2,156 compiled modules |
-| Module graph | 2,384 embedded files, all named |
-| Entry point | `B:/~BUN/root/cli` |
-| Assets | 138 Zstandard frames, about 10 MB decompressed |
-
-That run writes 229 MB across 2,299 files, so it is not committed. The
-browsable extraction above is the same bundle unformatted; run the command to
-get the formatted output, the per-module files, and the manifests locally.
-
-The asset names are the clearest evidence the module graph parse works. Bun
-stores each asset as a compressed, content-hashed frame with a useless name, and
-all 138 come back with the name the compiler recorded:
-
-```text
-0000-chart.umd.min.js                    0008-plugin-eval-quickref-5681d66c.md
-0002-SKILL-f2840619.md                   0010-claude-code.d.ts-e37ccc4a.ts
-0004-template.html-fb05d44d.html         0014-mermaid.min.js
-```
-
-Module names come from the same table, so `--modules` writes real source paths
-like `0006-cli.js` instead of `0000-fs.js` guesses.
-
-### 2. Factory Droid CLI (`droid.exe`)
-
-- **Extracted:** 14.1 MB of JavaScript
+- **Extracted:** 19.8 MB of JavaScript, 623 compiled modules
 - **Contains:** agent logic, model configuration, application workflows
-- **Location:** [`output/droid/droid.js`](output/droid/droid.js)
 
-The tracked sample above comes from an earlier build. Factory CLI
-v0.232.0 (275 MB, installed to `~/bin/droid.exe`) is worth a full dump,
-and it is the binary that exercises source recovery:
+Factory CLI v0.232.0 (275 MB) is worth a full dump, and it is the binary that
+exercises source recovery:
 
 ```bash
 python unbuned.py ~/bin/droid.exe -o output/droid/full --all --format
@@ -581,11 +545,10 @@ That is 5,623 files and 364 MB: 623 bundled chunks named from the graph
 and the `SKILL.md` files, and 4,914 original sources. The full tree is
 untracked because it is large; regenerate it with the command above.
 
-### 3. Freebuff Desktop (`freebuff.exe`), 0.0.90
+### 2. Freebuff Desktop (`freebuff.exe`), 0.0.90
 
 - **Extracted:** 7.4 MB of JavaScript, 1 compiled module
 - **Contains:** the whole agent runtime, analytics, product and CLI flows
-- **Location:** [`output/freebuff/freebuff.js`](output/freebuff/freebuff.js)
 - **Source binary:** 142,377,472 bytes, `.bun` section of 26,960,459 bytes
 
 This build is the exact opposite of the Cline sample below, and that is the
@@ -633,12 +596,10 @@ The recovered sources are the ones that were compiled in, not a guess. Sampling
 bundle finds 135 of 320 present verbatim, with the rest dropped or inlined by
 the minifier.
 
-### 4. Slate (`slate.exe`), proprietary
+### 3. Slate (`slate.exe`), proprietary
 
 - **Extracted:** 22.4 MB of formatted JavaScript, 2 compiled modules
 - **Contains:** the full agent runtime, terminal emulator, and TUI
-- **Location:** [`output/slate/slate.js`](output/slate/slate.js)
-- **Full dump:** [`output/slate/slate-full.7z`](output/slate/slate-full.7z), 3.1 MB
 
 Slate is the one target here that ships no public source. Its npm package is
 marked `Proprietary` and carries no repository field, so the only way to read
@@ -659,35 +620,10 @@ The strings show what it is: an OpenCode fork with its own API host, carrying
 python unbuned.py slate.exe -o output/slate/full --all --format
 ```
 
-### 5. Claude Agent SDK (`claude.exe`), 0.3.220
-
-- **Extracted:** 33.8 MB of formatted JavaScript, 3 compiled modules, all CJS
-- **Contains:** the agent loop, tool definitions, and the full CLI surface
-- **Location:** [`output/claude-sdk/claude.js`](output/claude-sdk/claude.js)
-- **Full dump:** [`output/claude-sdk/claude-sdk-full.7z`](output/claude-sdk/claude-sdk-full.7z), 12.8 MB
-
-This build is different from the standalone `claude.exe` above in a way worth
-recording: it is bytecode compiled, and all three modules carry the
-`// @bun @bytecode @bun-cjs` header. The JavaScript you get back is the
-fallback source, not what actually runs. The graph names the entry point as
-`B:/~BUN/root/src/entrypoints/cli.js` and two native bridges, and all five
-assets are recovered by name:
-
-```text
-0000-image-processor.node             0002-hljsBundle.generated.min.js
-0001-chart.umd.min.js                0003-mermaid.min.js
-```
-
-The bundle also carries the largest regular expressions this project has met,
-a 10 KB emoji alternation table that a naive tokenizer reads as division. See
-[Formatting The Output](#formatting-the-output) for why a whitespace-only
-guarantee is not the same as a parse.
-
-### 6. Amp CLI (`amp.exe`), 0.0.1790956876
+### 4. Amp CLI (`amp.exe`), 0.0.1790956876
 
 - **Extracted:** 13.2 MB of formatted JavaScript, 2 compiled modules
 - **Contains:** the full agent CLI, and the keyring bridge it loads natively
-- **Location:** [`output/amp/amp.js`](output/amp/amp.js)
 - **Source binary:** 103,919,952 bytes, `.bun` section of 17,745,205 bytes
 
 This is the one sample in this repository whose JavaScript is **UTF-16**, and
@@ -719,11 +655,10 @@ between the two is inside a string and the file still parses. See
 [Limitations](#limitations) for why that is left alone rather than special
 cased.
 
-### 7. Cline CLI (`cline.exe`), 3.0.68
+### 5. Cline CLI (`cline.exe`), 3.0.68
 
 - **Extracted:** 18.4 MB of JavaScript, 212 compiled modules
 - **Contains:** the entire agent CLI, its TUI, and every tool it registers
-- **Location:** [`output/cline/cline.js`](output/cline/cline.js)
 - **Source binary:** 111,861,432 bytes, `.bun` section of 25,762,269 bytes
 
 Cline is the opposite end of the spectrum from Freebuff: an **unbundled** build
@@ -789,12 +724,12 @@ real shipped Bun executables, not just synthetic fixtures.
 
 ## Why These Samples Matter
 
-Reverse-engineering tools live or die on credibility. Including extracted bundles from Droid, Claude Code, Slate, the Claude Agent SDK, Freebuff, the Amp CLI and Cline makes the value concrete:
+Reverse-engineering tools live or die on credibility. Testing against Droid, Slate, Freebuff, the Amp CLI and Cline makes the value concrete:
 
-- you can inspect real output before running the tool
-- you can use the repo as a search surface for Bun internals
-- you can verify that the extraction stays readable at multi-megabyte scale
-- you can benchmark your own reversing workflow against real targets
+- every number above comes from a real shipped binary and one command
+- most of the fixes in this tool came from one of these targets breaking it
+- the extraction stays readable at multi-megabyte scale
+- you can benchmark your own reversing workflow against the same targets
 
 ## What You Get Back
 
@@ -806,7 +741,7 @@ When extraction succeeds, you get:
 
 That makes `unbuned` useful for both fast triage and deeper reversing sessions.
 
-If you want to judge the extractor before running it yourself, open a sample bundle such as [`output/claude/claude.js`](output/claude/claude.js) and search through it. The repo is meant to prove the claim, not just make it.
+If you want to judge the extractor on something you know, compile a small app with `bun build --compile --sourcemap` and run `unbuned` on it. You should get your own files back, with their real names.
 
 ---
 

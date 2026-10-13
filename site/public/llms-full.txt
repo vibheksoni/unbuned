@@ -29,12 +29,12 @@ out.
 
 Ask for everything with --all, and you get the whole tree:
 
-    output/claude/claude.js              all the JavaScript
-    output/claude/manifest.json          what is in each file
-    output/claude/modules/               one file per part
-    output/claude/sources/               the original source
-    output/claude/assets/                images and other files
-    output/claude/claude.bytecode-*.bin  the code Bun compiled
+    output/droid/droid.js                all the JavaScript
+    output/droid/manifest.json           what is in each file
+    output/droid/modules/                one file per part
+    output/droid/sources/                the original source
+    output/droid/assets/                 images and other files
+    output/droid/bytecode/               the code Bun compiled
 
 ## Built for the moment a Bun app lands on your disk and you just want to read it.
 
@@ -45,7 +45,7 @@ Nothing to install: one file, standard library only, Python 3.6 or newer. No pip
 step to get through before you can look at a file.
 
 Real file names: Bun keeps a list of every file it packed in. unbuned reads that list, so you get names
-like 0006-cli.js instead of chunk-9fxe9jf7.js.
+like 0008-droid.js instead of chunk-9fxe9jf7.js.
 
 Output you can trust: the file is written byte for byte, exactly as it was inside the binary. Formatting
 only changes the layout, never the code.
@@ -66,26 +66,23 @@ Respect the licence of what you are looking at, and the law where you are.
     Entry point: B:/~BUN/root/droid.exe
     Sources: 4331 original files recovered from 1 source maps
 
-## Five real apps, opened up.
+## Four real apps, opened up.
 
-These are real extractions, committed to the repository so you can see the result before you run
-anything. Click any of them to open the file on GitHub.
+These are real Bun apps unbuned has been run against. The extractions are not committed, since they are
+other people's code.
 
-- Claude Code, Anthropic. claude.exe, 40.9 MB, 2,156 files. The agent, the CLI and every tool it ships
-  with, all named the way Bun recorded them.
-  https://github.com/vibheksoni/unbuned/blob/master/output/claude/claude.js
-- Factory Droid, Factory. droid.exe, 14.1 MB, 1 file. Agent logic, model settings and the app flows. A
-  newer build of Droid unpacks into 623 files.
-  https://github.com/vibheksoni/unbuned/blob/master/output/droid/droid.js
-- Freebuff, Freebuff. freebuff, 11.4 MB, 1 file. The telemetry, model routing and product flows that ship
-  inside the desktop app.
-  https://github.com/vibheksoni/unbuned/blob/master/output/freebuff/freebuff.js
+- Factory Droid, Factory. droid.exe, 19.8 MB, 623 files. Agent logic, model settings and the app flows,
+  plus 4,914 original source files from its source maps.
+  https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe
+- Freebuff, Freebuff. freebuff.exe, 7.4 MB, 1 file. Minified down to a single module, and its source map
+  puts all 1,241 original files back.
+  https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090
 - Slate, Random Labs. slate.exe, 22.4 MB, 2 files. No public source anywhere, so reading it meant taking
   it apart. An OpenCode fork.
-  https://github.com/vibheksoni/unbuned/blob/master/output/slate/slate.js
-- Claude Agent SDK, Anthropic. claude.exe, 33.8 MB, 3 files. This one runs on compiled bytecode, so what
-  comes back is the fallback source, not what runs.
-  https://github.com/vibheksoni/unbuned/blob/master/output/claude-sdk/claude.js
+  https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary
+- Cline CLI, Cline. cline.exe, 18.4 MB, 212 files. Unbundled, with every chunk named the way Bun recorded
+  it.
+  https://github.com/vibheksoni/unbuned/blob/master/README.md#5-cline-cli-clineexe-3068
 
 ## What happens when you run it.
 
@@ -120,15 +117,15 @@ loaded fully into memory.
     cd unbuned
 
     # take a look first, write nothing
-    python unbuned.py claude.exe --inspect
+    python unbuned.py droid.exe --inspect
 
     # now pull the JavaScript out
-    python unbuned.py claude.exe
+    python unbuned.py droid.exe
 
     # or everything at once, formatted to read
-    python unbuned.py claude.exe --all --format
+    python unbuned.py droid.exe --all --format
 
-It writes to output/claude/claude.js. Open it, search it, or diff it against the next build.
+It writes to output/droid/droid.js. Open it, search it, or diff it against the next build.
 
 ## Every flag
 
@@ -199,7 +196,7 @@ What kinds of files does it work on? Windows .exe files, Mac apps, and Linux bin
 file does not have the usual section table, unbuned searches the whole file for Bun markers instead.
 
 Can it get the original source files back? When the app shipped source maps, yes. unbuned unpacks them and
-writes the original files into a folder that keeps their real names. Claude Code and Factory Droid both
+writes the original files into a folder that keeps their real names. Factory Droid and Freebuff both
 ship source maps, so thousands of files come back.
 
 How does it know the real file names? Bun writes a list of every file it packed into the app before the

@@ -22,7 +22,7 @@ export const faqs: Faq[] = [
   {
     question: 'Can it get the original source files back?',
     answer:
-      'When the app shipped source maps, yes. unbuned unpacks them and writes the original files into a folder that keeps their real names. Claude Code and Factory Droid both ship source maps, so thousands of files come back.',
+      'When the app shipped source maps, yes. unbuned unpacks them and writes the original files into a folder that keeps their real names. Factory Droid and Freebuff both ship source maps, so thousands of files come back.',
   },
   {
     question: 'How does it know the real file names?',

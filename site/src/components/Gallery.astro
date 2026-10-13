@@ -3,7 +3,6 @@ import { samples } from '../data/samples';
 import Mark from './Mark.astro';
 
 const marks: Record<string, string> = {
-  claude: 'oklch(0.72 0.11 45)',
   cline: 'oklch(0.95 0 0)',
   factory: 'oklch(0.95 0 0)',
   freebuff: 'oklch(0.95 0 0)',
@@ -14,10 +13,10 @@ const marks: Record<string, string> = {
 <section class="section" id="samples">
   <div class="wrap">
     <div class="section-head">
-      <h2>Six real apps, opened up.</h2>
+      <h2>Four real apps, opened up.</h2>
       <p>
-        These are real extractions, committed to the repository so you can see the result before you run
-        anything. Click any of them to open the file on GitHub.
+        These are real Bun apps unbuned has been run against. The extractions are not committed, since
+        they are other people's code. Click any of them to see what came back.
       </p>
     </div>
 
@@ -30,7 +29,7 @@ const marks: Record<string, string> = {
             rel="noopener"
             target="_blank"
             style={`--mark: ${marks[s.mark]}`}
-            aria-label={`${s.name} extracted JavaScript on GitHub`}
+            aria-label={`${s.name} extraction notes on GitHub`}
           >
             <span class="frame">
               <Mark mark={s.mark} class="logo" />
