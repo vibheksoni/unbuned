@@ -32,6 +32,8 @@ import struct
 import sys
 from pathlib import Path
 
+import bunaot
+
 BUN_MAGIC = b'\xe5\x02\x80\x01'
 BUN_TRAILER = b'\n---- Bun! ----\n'
 
@@ -63,6 +65,8 @@ ELF_MAGIC = b'\x7fELF'
 SHT_NOBITS = 8
 
 PE_SECTION_NAME = '.bun'
+PE_DATA_SECTION_NAME = '.bundata'
+BUN_AOT_MAGIC = b'BUNAOT01'
 MACHO_SEGMENT_NAME = '__BUN'
 MACHO_SECTION_NAME = '__bun'
 ELF_SECTION_NAME = '.bun'
@@ -874,24 +878,31 @@ def find_bun_section(data, pe_offset):
     """
     Locate the `.bun` section in a PE executable.
 
+    Newer Bun builds drop the single `.bun` section and instead split the
+    standalone module graph across contiguous `.bundata` and `.buncode`
+    sections. In that layout the first `.bundata` section opens with the
+    same eight byte length header, and that length spans every following
+    graph section up to and including the `---- Bun! ----` trailer.
+
     Args:
         data (bytes|mmap): Raw executable data.
         pe_offset (int): Offset of the PE signature.
 
     Returns:
-        tuple: (start_offset, size) or (None, None) if not found.
+        tuple: (start_offset, size, section_name) or (None, None, None) if not found.
     """
     if pe_offset + 24 > len(data):
-        return None, None
+        return None, None, None
 
     num_sections = struct.unpack('<H', data[pe_offset+6:pe_offset+8])[0]
     optional_header_size = struct.unpack('<H', data[pe_offset+20:pe_offset+22])[0]
     section_table_offset = pe_offset + 24 + optional_header_size
+    graph_data_offset = None
 
     for i in range(num_sections):
         section_offset = section_table_offset + (i * 40)
         if section_offset + 40 > len(data):
-            return None, None
+            return None, None, None
 
         section_name = data[section_offset:section_offset+8].rstrip(b'\x00').decode('ascii', errors='ignore')
 
@@ -902,11 +913,22 @@ def find_bun_section(data, pe_offset):
             section_size = min(virtual_size, raw_size)
             section_end = raw_offset + section_size
             if section_size == 0 or section_end > len(data):
-                return None, None
+                return None, None, None
 
-            return raw_offset, section_size
+            return raw_offset, section_size, PE_SECTION_NAME
 
-    return None, None
+        if section_name == PE_DATA_SECTION_NAME and graph_data_offset is None:
+            graph_data_offset = struct.unpack('<I', data[section_offset+20:section_offset+24])[0]
+
+    if graph_data_offset is None or graph_data_offset + GRAPH_POINTER_BASE > len(data):
+        return None, None, None
+
+    graph_length = struct.unpack('<Q', data[graph_data_offset:graph_data_offset+GRAPH_POINTER_BASE])[0]
+    graph_size = GRAPH_POINTER_BASE + graph_length
+    if graph_length == 0 or graph_data_offset + graph_size > len(data):
+        return None, None, None
+
+    return graph_data_offset, graph_size, PE_DATA_SECTION_NAME
 
 
 def find_elf_bun_section(data):
@@ -1150,10 +1172,10 @@ def find_bun_section_any(data, cputype=None):
     if len(data) >= 0x40 and data[0:2] == b'MZ':
         pe_offset = struct.unpack('<I', data[0x3C:0x40])[0]
         if pe_offset + 4 <= len(data) and data[pe_offset:pe_offset+4] == b'PE\x00\x00':
-            js_start, js_size = find_bun_section(data, pe_offset)
+            js_start, js_size, pe_name = find_bun_section(data, pe_offset)
             if js_start is not None:
                 return (
-                    Section('pe', PE_SECTION_NAME, js_start, js_size),
+                    Section('pe', pe_name, js_start, js_size),
                     False,
                     None,
                 )
@@ -1991,7 +2013,12 @@ def extract_bundle(exe_path, chunk_size=1000, threshold=0.3, cputype=None):
         raw_section = data[section.file_offset:section.file_offset + section.size]
 
         marker_offset, encoding = detect_bun_marker(raw_section)
-        if marker_offset == -1:
+        if marker_offset is None:
+            if raw_section.find(BUN_AOT_MAGIC) != -1:
+                return None, (
+                    "Error: Bundle is AOT-compiled ({}); it embeds native code "
+                    "instead of JavaScript source, so there is nothing to extract"
+                ).format(BUN_AOT_MAGIC.decode('ascii'))
             return None, "Error: Could not find JavaScript marker"
 
         raw_js, error_message = extract_js_data(
@@ -3636,6 +3663,64 @@ def describe(extraction):
     return "\n".join(lines)
 
 
+def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=False, as_json=False):
+    """
+    Read an executable built with `bun build --compile --aot`.
+
+    Such an executable embeds a `BUNAOT01` image of native code instead of
+    JavaScript, so its strings, identifiers and string constants are decoded
+    and written instead of a bundle.
+
+    Args:
+        exe_path (str|Path): Path to the executable.
+        output_dir (str|Path|None): Destination directory, default
+            `output/<executable-name>` relative to the working directory.
+        cputype (int|None): CPU type to select from a universal Mach-O.
+        quiet (bool): Suppress progress output.
+        inspect (bool): Report on the image without writing any files.
+        as_json (bool): Emit the inspection report as JSON.
+
+    Returns:
+        bool|None: None when the executable holds no AOT image, else whether
+            reading it succeeded.
+    """
+    exe_path = Path(exe_path)
+    if not exe_path.exists():
+        return None
+
+    data, close = open_binary(exe_path)
+    try:
+        section, _stop_at_nul, _error_message = find_bun_section_any(data, cputype)
+        if section is None:
+            return None
+        location = bunaot.find_image(data, section.file_offset, section.file_offset + section.size)
+        if location is None:
+            return None
+        try:
+            image = bunaot.Image(data, location.offset)
+        except bunaot.ImageError as error:
+            print("Error: Could not read AOT image: {}".format(error))
+            return False
+
+        if inspect:
+            if as_json:
+                print(json.dumps(bunaot.build_image_manifest(image, location, section), indent=2))
+            else:
+                print(bunaot.describe_image(image, location, section, len(data)))
+            return True
+
+        if output_dir is None:
+            output_dir = Path('output') / exe_path.stem
+        written = bunaot.write_image_report(image, output_dir, location, section)
+        if not quiet:
+            print("Extracted AOT image tables: {}".format(Path(output_dir)))
+            print(bunaot.describe_image(image, location, section, len(data)))
+            print("Wrote: {} files".format(len(written)))
+        return True
+    finally:
+        close()
+
+
 def extract_bun_js(exe_path, output_dir=None, split_modules=False, dump_bytecode_blob=False,
                    dump_assets=False, dump_sources=False, chunk_size=1000, threshold=0.3,
                    cputype=None, skip_existing=False, quiet=False, format_js=False,
@@ -3665,6 +3750,10 @@ def extract_bun_js(exe_path, output_dir=None, split_modules=False, dump_bytecode
         bool: True if extraction succeeded, False otherwise.
     """
     exe_path = Path(exe_path)
+    aot_result = run_aot_image(exe_path, output_dir, cputype, quiet)
+    if aot_result is not None:
+        return aot_result
+
     extraction, error_message = extract_bundle(exe_path, chunk_size, threshold, cputype)
     if extraction is not None:
         extraction.source_path = exe_path.name
@@ -3774,6 +3863,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.inspect:
+        aot_result = run_aot_image(args.executable, cputype=args.arch, inspect=True, as_json=args.json)
+        if aot_result is not None:
+            return 0 if aot_result else 1
         extraction, error_message = extract_bundle(
             args.executable, args.chunk_size, args.threshold, args.arch
         )
