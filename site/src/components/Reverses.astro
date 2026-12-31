@@ -16,13 +16,18 @@ import SectionHead from './SectionHead.astro';
       {
         targets.map((target) => (
           <article class="card target" style={`--c: ${target.color}`}>
-            <p class="tag">{target.tag}</p>
-            <h3>{target.title}</h3>
-            <p class="body" set:html={withFlags(target.body)}></p>
-            <p class="command">
-              <span class="prompt">$</span>
-              <code set:html={highlight(target.command, 'sh')} />
-            </p>
+            <div class="top">
+              <p class="tag">
+                <span class="px" aria-hidden="true" />
+                {target.tag}
+              </p>
+              <h3>{target.title}</h3>
+              <p class="body" set:html={withFlags(target.body)}></p>
+              <p class="command">
+                <span class="prompt">$</span>
+                <code set:html={highlight(target.command, 'sh')} />
+              </p>
+            </div>
             <p class="produces">{target.produces}</p>
           </article>
         ))
@@ -35,69 +40,65 @@ import SectionHead from './SectionHead.astro';
   .cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 1rem;
   }
 
   .target {
-    position: relative;
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
     overflow: hidden;
   }
 
-  .target::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--c), transparent 85%);
+  .top {
+    display: grid;
+    align-content: start;
+    gap: 0.6rem;
+    flex: 1;
+    padding: 1.25rem 1.5rem 1.4rem;
   }
 
   .tag {
-    justify-self: start;
-    padding: 4px 11px;
-    border: 1px solid color-mix(in oklch, var(--c) 35%, transparent);
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--c) 13%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-family: var(--mono);
     font-size: 12px;
-    color: var(--c);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
   }
 
   .body {
     color: var(--muted);
-    font-size: 15.5px;
+    font-size: 0.95rem;
+    line-height: 1.6;
   }
 
   .command {
     display: flex;
     align-items: center;
-    margin: 0;
-    padding: 12px 14px;
+    margin: 0.4rem 0 0;
+    padding: 0.6rem 0.8rem;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--code-bg);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
     font-family: var(--mono);
-    font-size: 13.5px;
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
 
   .produces {
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-    color: var(--faint);
-    font-size: 14px;
+    padding: 0.5rem 1.5rem;
+    border-top: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: #c4c4cc;
+    font-size: 0.85rem;
   }
 
   @media (max-width: 760px) {
     .cards {
       grid-template-columns: 1fr;
-    }
-
-    .target {
-      padding: 26px;
     }
   }
 </style>

@@ -1,12 +1,11 @@
 import type { Line } from './types';
 
 export const hero = {
-  eyebrow: 'One tool, four kinds of JavaScript app',
   lede: 'unbuned is a single, dependency-free Python tool. Point it at a Bun executable, a Bun AOT build or an Electron app, and it writes readable, named JavaScript you can search, diff and audit.',
   command: 'python unbuned.py app.exe',
-  targets: ['Bun executables', 'Bun AOT builds', 'Electron apps', 'Obfuscated JS'],
+  note: 'Free and MIT licensed. Clone it and run it, there is nothing to install.',
   facts: [
-    { value: '0', label: 'Third-party packages' },
+    { value: '0', label: 'Packages to install' },
     { value: '3.7+', label: 'Python version' },
     { value: '4', label: 'Kinds of app' },
     { value: '3', label: 'Operating systems' },

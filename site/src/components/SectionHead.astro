@@ -19,21 +19,16 @@ const { eyebrow, title, lede } = Astro.props;
 <style>
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 22px 56px;
-    align-items: end;
-    margin-bottom: 60px;
+    gap: 1rem;
+    margin-bottom: 2.25rem;
   }
 
   .heading {
     display: grid;
-    gap: 16px;
+    gap: 0.6rem;
   }
 
-  @media (max-width: 860px) {
-    .head {
-      grid-template-columns: 1fr;
-      margin-bottom: 44px;
-    }
+  .eyebrow {
+    color: var(--accent);
   }
 </style>

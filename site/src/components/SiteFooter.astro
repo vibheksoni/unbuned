@@ -1,114 +1,181 @@
 ---
 import { columns, tagline } from '../data/footer';
-
-const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+import { repo } from '../data/site';
 ---
 
 <footer class="foot">
-  <div class="wrap top">
-    <div class="brand">
-      <img src={`${base}logo.png`} alt="" width="38" height="38" />
-      <p class="name">unbuned</p>
-      <p class="tag">{tagline}</p>
-    </div>
-    {
-      columns.map((column) => (
-        <nav class="col" aria-label={column.title}>
-          <p class="head">{column.title}</p>
-          {column.links.map((link) => (
-            <a href={link.href} rel="noopener">
-              {link.label}
-            </a>
-          ))}
-        </nav>
-      ))
-    }
+  <div class="sunrise-box" aria-hidden="true">
+    <div class="sunrise" data-sunrise></div>
   </div>
-  <div class="wrap base">
-    <p>MIT licensed. Built to help people read the app instead of guessing at it.</p>
-    <p>Use it ethically and legally.</p>
+  <div class="content">
+    <div class="wrap grid">
+      <section class="about">
+        <p class="brand"><a href="#top">unbuned</a></p>
+        <p>{tagline} Built by <a href="https://vibheksoni.com/" rel="author noopener">Vibhek Soni</a>, a backend engineer in New York.</p>
+        <p class="repo"><a href={repo} rel="noopener">github.com/vibheksoni/unbuned</a></p>
+      </section>
+      {
+        columns.map((column) => (
+          <nav aria-label={column.title}>
+            <p class="col-title">{column.title}</p>
+            <ul>
+              {column.links.map((link) => (
+                <li>
+                  <a href={link.href} rel="noopener">
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+    <div class="wrap bottom">
+      <p>MIT licensed. Use it ethically and legally.</p>
+      <p>&copy; 2026 Vibhek Soni. New York.</p>
+    </div>
   </div>
 </footer>
 
+<script>
+  const sun = document.querySelector<HTMLElement>('[data-sunrise]');
+  if (sun) {
+    const update = () => {
+      const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      const near = Math.max(0, 1 - left / 600);
+      sun.style.opacity = String(near * 0.25);
+      sun.style.transform = `translateX(-50%) translateY(${100 - near * 100}%) scale(${0.9 + near * 0.2})`;
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  }
+</script>
+
 <style>
   .foot {
-    padding: 72px 0 40px;
+    position: relative;
+    margin-top: 2rem;
+    padding: 3.5rem 0 4rem;
+    overflow: hidden;
     border-top: 1px solid var(--border);
-    background: var(--bg-deep);
+    color: #a1a1aa;
   }
 
-  .top {
+  .sunrise-box {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 0;
+    width: 100%;
+    height: 600px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .sunrise {
+    position: absolute;
+    bottom: -150px;
+    left: 50%;
+    width: 100%;
+    max-width: 1200px;
+    height: 600px;
+    opacity: 0;
+    filter: blur(100px);
+    transform: translateX(-50%) translateY(100%) scale(0.9);
+    background: radial-gradient(circle at 50% 100%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.8) 5%, rgba(253, 224, 71, 0.6) 5%, rgba(253, 224, 71, 0.5) 15%, rgba(234, 179, 8, 0.4) 15%, rgba(234, 179, 8, 0.3) 30%, rgba(202, 138, 4, 0.2) 30%, rgba(202, 138, 4, 0.1) 50%, rgba(161, 98, 7, 0.05) 50%, rgba(161, 98, 7, 0) 70%);
+    will-change: transform, opacity;
+  }
+
+  .content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
-    gap: 32px;
-    padding-bottom: 48px;
+    grid-template-columns: 1.4fr repeat(4, 1fr);
+    gap: 2.5rem;
   }
 
-  .brand img {
-    border-radius: 10px;
+  .about p {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
   }
 
-  .name {
-    margin: 14px 0 6px;
+  .brand {
     font-family: var(--display);
-    font-size: 22px;
+    font-size: 1.35rem !important;
     font-weight: 600;
-    letter-spacing: -0.02em;
   }
 
-  .tag {
-    max-width: 28ch;
-    color: var(--faint);
-    font-size: 14.5px;
-  }
-
-  .col {
-    display: grid;
-    align-content: start;
-    gap: 11px;
-  }
-
-  .head {
-    margin: 0 0 4px;
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--faint);
-  }
-
-  .col a {
-    color: var(--muted);
-    font-size: 14.5px;
-    text-decoration: none;
-  }
-
-  .col a:hover {
+  .brand a {
     color: var(--text);
   }
 
-  .base {
+  .repo a {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .col-title {
+    margin: 0 0 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  nav a {
+    color: var(--text);
+    transition: color 0.15s ease;
+  }
+
+  nav a:hover,
+  nav a:focus-visible {
+    color: var(--accent);
+  }
+
+  .bottom {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 12px;
-    padding-top: 26px;
+    gap: 1rem;
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
     border-top: 1px solid var(--border);
-    color: var(--faint);
-    font-size: 13.5px;
+    font-size: 0.85rem;
   }
 
-  .base p {
-    margin: 0;
-  }
-
-  @media (max-width: 960px) {
-    .top {
+  @media (max-width: 900px) {
+    .grid {
       grid-template-columns: 1fr 1fr;
     }
 
-    .brand {
+    .about {
       grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .grid {
+      grid-template-columns: 1fr;
     }
   }
 </style>

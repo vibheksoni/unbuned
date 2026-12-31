@@ -33,26 +33,32 @@ const { title, lines } = Astro.props;
   .term {
     min-width: 0;
     border: 1px solid var(--border-strong);
-    border-radius: 18px;
+    border-radius: var(--radius);
     overflow: hidden;
     background: var(--code-bg);
-    box-shadow: 0 40px 90px -44px oklch(0.84 0.13 82 / 0.45);
   }
 
   .bar {
     display: flex;
     align-items: center;
     gap: 7px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
 
   .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: oklch(0.36 0.01 285);
+    width: 9px;
+    height: 9px;
+    background: var(--px-red);
+  }
+
+  .dot:nth-child(2) {
+    background: var(--px-yellow);
+  }
+
+  .dot:nth-child(3) {
+    background: var(--px-teal);
   }
 
   .title {
@@ -66,7 +72,7 @@ const { title, lines } = Astro.props;
     padding: 20px 22px 24px;
     font-family: var(--mono);
     font-size: 13.5px;
-    line-height: 1.75;
+    line-height: 1.8;
     overflow-x: auto;
   }
 

@@ -13,6 +13,12 @@ const path = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.ur
 const canonical = new URL(path, Astro.site);
 const asset = (file: string) => new URL(`${base}${file}`, Astro.site).href;
 const share = asset('og.png');
+const brand = `
+@font-face{font-family:Atkinson;src:url(${base}fonts/atkinson-regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Atkinson;src:url(${base}fonts/atkinson-bold.woff) format('woff');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Space Grotesk';src:url(${base}fonts/space-grotesk-latin.woff2) format('woff2');font-weight:300 700;font-style:normal;font-display:swap}
+:root{--tiles-top:url(${base}bg/tiles-top.svg);--tiles-bottom:url(${base}bg/tiles-bottom.svg);--tiles-small:url(${base}bg/tiles-small.svg)}
+`;
 
 const person = {
   '@type': 'Person',
@@ -82,8 +88,11 @@ const faqPage = {
     <meta name="author" content={author} />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href={canonical} />
-    <meta name="theme-color" content="#0c0c0e" />
+    <meta name="theme-color" content="#0a0a0c" />
     <meta name="color-scheme" content="dark" />
+    <link rel="preload" href={asset('fonts/atkinson-regular.woff')} as="font" type="font/woff" crossorigin />
+    <link rel="preload" href={asset('fonts/space-grotesk-latin.woff2')} as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={brand} />
     <link rel="icon" href={asset('favicon.svg')} type="image/svg+xml" />
     <link rel="icon" href={asset('favicon-32.png')} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={asset('apple-touch-icon.png')} />

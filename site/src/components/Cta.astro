@@ -25,22 +25,24 @@ import { cta, releases, repo } from '../data/site';
     align-items: center;
     justify-content: space-between;
     gap: 32px 48px;
-    padding: 56px;
+    padding: 3rem 3rem;
     overflow: hidden;
     isolation: isolate;
     border: 1px solid var(--border-strong);
-    border-radius: 24px;
+    border-radius: var(--radius);
     background: var(--surface);
   }
 
   .panel::before {
     content: '';
     position: absolute;
-    inset: 0;
+    top: 0;
+    right: 0;
     z-index: -1;
-    background:
-      radial-gradient(50% 90% at 0% 0%, oklch(0.84 0.13 82 / 0.22), transparent 70%),
-      radial-gradient(40% 80% at 100% 100%, oklch(0.62 0.14 280 / 0.16), transparent 70%);
+    width: 200px;
+    height: 320px;
+    background: var(--tiles-small) no-repeat;
+    opacity: 0.55;
   }
 
   .words {
@@ -51,7 +53,7 @@ import { cta, releases, repo } from '../data/site';
 
   .words p {
     color: var(--muted);
-    font-size: 17px;
+    font-size: 1.05rem;
   }
 
   .actions {

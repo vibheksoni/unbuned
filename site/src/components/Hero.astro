@@ -3,32 +3,36 @@ import { hero, heroTerminal } from '../data/hero';
 import { repo, tagline } from '../data/site';
 import CopyCommand from './CopyCommand.astro';
 import Terminal from './Terminal.astro';
+
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
 ---
 
 <section class="hero" id="top">
   <div class="wrap">
-    <div class="grid">
-      <div class="copy">
-        <p class="eyebrow">{hero.eyebrow}</p>
+    <div class="intro">
+      <img class="mark" src={`${base}logo.png`} alt="The unbuned logo, a knife cutting open a bun full of code" width="256" height="200" loading="eager" />
+      <div class="words">
         <h1>{tagline}</h1>
         <p class="lede">{hero.lede}</p>
-        <CopyCommand command={hero.command} />
-        <ul class="targets" aria-label="Supported targets">
-          {hero.targets.map((target) => <li>{target}</li>)}
-        </ul>
-        <div class="actions">
-          <a class="button primary" href={repo} rel="noopener">View on GitHub</a>
-          <a class="button" href="#examples">See real output</a>
-        </div>
+        <p class="note">
+          {hero.note} Read how it works in the <a href="https://opendoors.wtf/blog/unbuned-bun-executables/" rel="noopener">OpenDoors writeup</a>.
+        </p>
       </div>
-      <Terminal title="unbuned" lines={heroTerminal} />
     </div>
+    <div class="run">
+      <CopyCommand command={hero.command} />
+      <div class="actions">
+        <a class="button primary" href={repo} rel="noopener">View on GitHub</a>
+        <a class="button" href="#examples">See real output</a>
+      </div>
+    </div>
+    <Terminal title="unbuned" lines={heroTerminal} />
     <dl class="facts">
       {
         hero.facts.map((fact) => (
           <div>
-            <dt>{fact.value}</dt>
-            <dd>{fact.label}</dd>
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
           </div>
         ))
       }
@@ -38,124 +42,100 @@ import Terminal from './Terminal.astro';
 
 <style>
   .hero {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    padding: 124px 0 104px;
+    padding: 10rem 0 3rem;
   }
 
-  .hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px);
-    background-size: 56px 56px;
-    mask-image: radial-gradient(ellipse 75% 65% at 30% 0%, #000 25%, transparent 78%);
-  }
-
-  .hero::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(44% 48% at 12% 0%, oklch(0.84 0.13 82 / 0.2), transparent 70%),
-      radial-gradient(38% 42% at 94% 12%, oklch(0.62 0.14 280 / 0.16), transparent 70%);
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
-    gap: 60px;
+  .intro {
+    display: flex;
     align-items: center;
+    gap: 3.5rem;
   }
 
-  .copy {
+  .mark {
+    flex: none;
+    width: 220px;
+    height: 172px;
+    object-fit: cover;
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius);
+    background: #000;
+  }
+
+  .words {
     display: grid;
-    gap: 24px;
-    justify-items: start;
+    gap: 1rem;
     min-width: 0;
   }
 
-  h1 {
-    margin-top: 4px;
+  .words .lede {
+    max-width: 600px;
   }
 
-  .lede {
-    max-width: 56ch;
+  .note {
+    max-width: 600px;
+    color: var(--text);
+    font-size: 1rem;
   }
 
-  .targets {
+  .run {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .targets li {
-    padding: 6px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: var(--surface);
-    font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--muted);
+    align-items: center;
+    gap: 1.25rem 2rem;
+    margin: 3rem 0 2.5rem;
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 1rem;
   }
 
   .facts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
-    margin: 88px 0 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 2.5rem;
+    margin: 2.5rem 0 0;
   }
 
   .facts div {
-    display: grid;
-    gap: 4px;
-    padding-top: 22px;
-    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--border);
   }
 
   .facts dt {
-    font-family: var(--display);
-    font-size: 34px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    color: var(--text);
   }
 
   .facts dd {
     margin: 0;
-    color: var(--muted);
-    font-size: 14.5px;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--accent);
   }
 
-  @media (max-width: 920px) {
-    .grid {
-      grid-template-columns: 1fr;
-      gap: 48px;
-    }
-  }
-
-  @media (max-width: 620px) {
+  @media (max-width: 720px) {
     .hero {
-      padding: 92px 0 76px;
+      padding: 7.5rem 0 2rem;
+    }
+
+    .intro {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1.5rem;
+    }
+
+    .mark {
+      width: 150px;
+      height: 117px;
     }
 
     .facts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 26px 20px;
+      grid-template-columns: 1fr;
     }
   }
 </style>
