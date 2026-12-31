@@ -34,7 +34,7 @@ import sys
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE_PACKAGE = os.path.join(REPOSITORY, 'bunaot', 'engine')
-SUPPORTED_VERSIONS = (6,)
+SUPPORTED_VERSIONS = (6, 8)
 LINE_WIDTH = 110
 KB = 1024
 MB = 1024 * KB

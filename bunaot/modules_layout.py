@@ -2,10 +2,12 @@
 Fixed layout of the module tables of a Bun ahead-of-time compiled image.
 
 Every constant here mirrors `runtime/AOTModuleData.h`, `object/AOTRecordTypes.h`
-and `ir/schema/program-records.def` of oven-sh/WebKit at the commit that writes
-image format version 6 (d5aeaf8c9da331994dff962d76f65a3e219e725b). Records are
-little-endian and packed; a `Number24` is three bytes, a `SlotData` is one
-`u32` with a 24-bit offset and an 8-bit representation.
+and `ir/schema/program-records.def` of oven-sh/WebKit at the commits that write
+image format version 6 (d5aeaf8c9da331994dff962d76f65a3e219e725b) and version 8
+(98ba5155977261a0fdb17431816ab17b7fff031b). The records are the same in both;
+format 8 only adds two start step operations. Records are little-endian and
+packed; a `Number24` is three bytes, a `SlotData` is one `u32` with a 24-bit
+offset and an 8-bit representation.
 """
 
 import struct
@@ -98,7 +100,7 @@ EXPORT_KIND_NAMES = (
     'indirect',
     'field',
 )
-START_OPERATION_NAMES = (
+START_OPERATION_NAMES_V6 = (
     'trap',
     'call_start',
     'call_body',
@@ -112,6 +114,11 @@ START_OPERATION_NAMES = (
     'call_start_unless_stopped',
     'resume_load_on_throw',
 )
+START_OPERATION_NAMES_V8 = START_OPERATION_NAMES_V6 + (
+    'call_starts_of_requests',
+    'up_to_request',
+)
+START_OPERATION_NAMES = {6: START_OPERATION_NAMES_V6, 8: START_OPERATION_NAMES_V8}
 START_OPERATION_BITS = 4
 START_OPERATION_MASK = (1 << START_OPERATION_BITS) - 1
 START_FLAG_BIT = 1 << START_OPERATION_BITS
@@ -276,17 +283,22 @@ def decode_request_record(data, offset):
     )
 
 
-def decode_start_step(word):
+def decode_start_step(word, format_version):
     """
     Split one `ModuleStartStepData` word.
 
+    Format 8 adds `CallStartsOfRequests` and `UpToRequest`, a pair that calls
+    the starts of the modules that a run of request rows names. Their operands
+    are request rows, not modules.
+
     Args:
         word (int): The `u32` of the step.
+        format_version (int): Image format version, which picks the operation names.
 
     Returns:
         tuple: (operation name, operand, has_flag).
     """
-    operation = name_of_kind(START_OPERATION_NAMES, word & START_OPERATION_MASK)
+    operation = name_of_kind(START_OPERATION_NAMES[format_version], word & START_OPERATION_MASK)
     return operation, word >> START_OPERAND_SHIFT, bool(word & START_FLAG_BIT)
 
 

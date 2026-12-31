@@ -14,7 +14,7 @@ method table and site caches come after the fixed members.
 
 import collections
 
-from . import v6
+from . import v6, v8
 from .stub_key import StubKey
 
 StubFamily = collections.namedtuple(
@@ -32,7 +32,7 @@ InstanceSizes = collections.namedtuple(
     ],
 )
 
-GENERATED_MODULES = {6: v6}
+GENERATED_MODULES = {6: v6, 8: v8}
 POINTER_ALIGNMENT = 8
 _TABLES = {}
 

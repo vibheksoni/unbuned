@@ -5,6 +5,11 @@ The fixed part and the directory mirror `struct ProgramTables` in
 `object/AOTProgramTables.h`. Every directory entry is a table offset from the
 start of the section and a number of elements, never of bytes. An offset can
 lead past the end of the section, so tables are read out of the whole image.
+
+The directory lists the tables of `FOR_EACH_AOT_PROGRAM_TABLE` in order.
+Format 8 keeps the count of format 6: it drops `staticsLayout`, whose one
+word the engine no longer needs, and lists `identifiersOfEngineNames` behind
+`identifiersOfEngineSymbols`.
 """
 
 import collections
@@ -62,7 +67,32 @@ PROGRAM_TABLE_NAMES_V6 = (
     'stateOfLibraryModules', 'compiledRuntimeFunctions', 'moduleStarts', 'moduleStartSteps',
 )
 
-PROGRAM_TABLE_NAMES = {6: PROGRAM_TABLE_NAMES_V6}
+PROGRAM_TABLE_NAMES_V8 = (
+    'types', 'typeSites', 'layouts', 'classes', 'layoutSets', 'allocationRows', 'allocationForms',
+    'constructedAllocations', 'shapeSetBits', 'propertyRuns', 'fieldTable', 'fieldRecordIndices',
+    'classMemberRows', 'classAccessors', 'methodTableDependents', 'classGuardCounts', 'namesOfClassGuards',
+    'classesBelowWithGuardsOfNames', 'assignedMembers', 'closurePropertyNames', 'addedPrototypeNames',
+    'fieldGetters', 'returnedCaptures', 'keyedLookups', 'parsedRecordNames', 'parsedRecordStarts',
+    'parsedRecordShapes', 'functionNames', 'functionNameGroups', 'functionRecordNumbers', 'functionRecords',
+    'unsharedFunctionRecords', 'sourceFunctions', 'implementedBuiltins', 'closureFactNumbers', 'closureFacts',
+    'functionsWithLargeCounts', 'closureCells', 'namedCaptures', 'functionSources', 'quotedSourceGroups',
+    'quotedSourceRows', 'quotedSourceText', 'constructors', 'constructEntrypoints', 'staticsRuns',
+    'staticsRoots', 'staticsNarrowRoots', 'staticsClearedEachCollection', 'variablesWithViewMirror',
+    'functionVariables', 'namedVariables', 'identifiersByHash', 'identifiersOfEngineSymbols',
+    'identifiersOfEngineNames', 'keyCellIdentifiers', 'bigIntConstants', 'data', 'requests', 'builtinCells',
+    'eagerBuiltinCells', 'constantAndUnlockedBuiltinMembers', 'namesTakenForAbsent', 'lockedAbsentNames',
+    'globalBindings', 'entryPoints', 'modules', 'moduleDirectories', 'moduleDisplayPaths', 'moduleRequests',
+    'linkRequests', 'evaluationRequests', 'groupsLoadedWithGroups', 'entryPointLinkPlan', 'moduleExports',
+    'indirectExports', 'syntheticExports', 'requiredNames', 'exportStatements', 'ambiguousExports',
+    'sourceStamps', 'moduleFailures', 'namesOfStatements', 'starsAsWritten', 'writersOfExports',
+    'modulesByPath', 'modulesByHashOfPath', 'firstModulesByHashOfPath', 'directoriesOfModulesByPath',
+    'modulesOfUncompiledCode', 'modulesRejectingUncompiledCode', 'modulesWithReadOnlyBuiltins',
+    'importedModuleAliases', 'modulesThatDependOnMoreThanSource', 'asyncFunctionsWithoutAwait',
+    'functionsImportingOwnOriginal', 'requestedOriginals', 'importsOfHeldFiles', 'compiledRuntimeModules',
+    'stateOfLibraryModules', 'compiledRuntimeFunctions', 'moduleStarts', 'moduleStartSteps',
+)
+
+PROGRAM_TABLE_NAMES = {6: PROGRAM_TABLE_NAMES_V6, 8: PROGRAM_TABLE_NAMES_V8}
 
 TableRange = collections.namedtuple('TableRange', ['offset', 'count'])
 FixedPart = collections.namedtuple('FixedPart', FIXED_FIELDS)

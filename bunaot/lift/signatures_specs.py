@@ -1,10 +1,10 @@
 """
 Meanings of the stub families that compiled code calls, as the lifter reads them.
 
-The recipes of `signatures_data` say which registers an operand or an
-immediate travels in, as the engine's `signatureOf` functions state. They do
-not say which of the convention registers a family reads, how many arguments
-it takes, or what JavaScript operation it performs. Each `Spec` here gives
+The recipes of `signatures_data_v<version>` say which registers an operand or
+an immediate travels in, as the engine's `signatureOf` functions state. They
+do not say which of the convention registers a family reads, how many
+arguments it takes, or what JavaScript operation it performs. Each `Spec` here gives
 those four things and a template, and `tools/verify_stub_signatures.py`
 checks the register claims against the call sites of claude.exe.
 

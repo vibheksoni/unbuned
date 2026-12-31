@@ -4,8 +4,11 @@ Decoders for the records of the object program tables.
 Each record is read from the bytes that the engine writes, following the
 structs of `object/AOTLayoutData.h`, `object/AOTClassMemberTable.h`,
 `object/AOTFieldTable.h`, `object/AOTRecordTypes.h` and
-`object/AOTProgramTables.h` of format 6. A `Number24` is three little-endian
-bytes, and bit fields are packed from the least significant bit upwards.
+`object/AOTProgramTables.h` of formats 6 and 8. A `Number24` is three
+little-endian bytes, and bit fields are packed from the least significant bit
+upwards. Only `LayoutData` differs between the formats: format 8 keeps its size
+and its count of key orders as `u16`s next to each other, in front of the
+counts of fields and field operands.
 """
 
 import collections
@@ -29,7 +32,10 @@ from .objects_schema import (
     VARIABLE_MODULE_FLAG,
 )
 
-LAYOUT_FORMAT = '<IIIIHHIiI'
+LAYOUT_FORMATS = {
+    6: ('<IIIIHHIiI', ('word', 'index', 'shape', 'size', 'fields', 'operands', 'orders', 'references', 'orders_offset')),
+    8: ('<IIIHHHHiI', ('word', 'index', 'shape', 'size', 'orders', 'fields', 'operands', 'references', 'orders_offset')),
+}
 CLASS_FORMAT = '<14I'
 ENVIRONMENT_FORMAT = '<B3sIIIIIi'
 FIELD_FORMAT = '<IHHI'
@@ -164,17 +170,20 @@ def method_kind_name(kind):
     return name_of(METHOD_KINDS, kind)
 
 
-def decode_layout_header(raw):
+def decode_layout_header(raw, format_version):
     """
     Read the head of a `LayoutData` record.
 
     Args:
-        raw (bytes): The 32 bytes of the record.
+        raw (bytes): The bytes of the record, `LAYOUT_RECORD_SIZES[format_version]` of them.
+        format_version (int): Image format version, which picks the record's layout.
 
     Returns:
         LayoutHeader: The kind, flags, numbers and table offsets of the layout.
     """
-    word, index, shape, size, fields, operands, orders, _references, orders_offset = struct.unpack(LAYOUT_FORMAT, raw)
+    layout, names = LAYOUT_FORMATS[format_version]
+    values = dict(zip(names, struct.unpack(layout, raw)))
+    word = values['word']
     return LayoutHeader(
         kind=word & 0xF,
         is_derived=bool(word >> 4 & 1),
@@ -182,13 +191,13 @@ def decode_layout_header(raw):
         has_symbol_keys=bool(word >> 21 & 1),
         has_extra_properties=bool(word >> 28 & 1),
         has_extension=bool(word >> 29 & 1),
-        index=index,
-        shape=shape,
-        size=size,
-        number_of_fields=fields,
-        number_of_field_operands=operands,
-        number_of_orders=orders,
-        orders_offset=orders_offset,
+        index=values['index'],
+        shape=values['shape'],
+        size=values['size'],
+        number_of_fields=values['fields'],
+        number_of_field_operands=values['operands'],
+        number_of_orders=values['orders'],
+        orders_offset=values['orders_offset'],
     )
 
 

@@ -40,7 +40,7 @@ sys.path.insert(0, REPOSITORY)
 import bunaot
 import unbuned
 from bunaot.functions import FunctionTable
-from bunaot.lift import signatures, signatures_data
+from bunaot.lift import signatures
 from bunaot.lift.stubs import StubMap
 from bunaot.program_tables import ProgramTables
 from bunaot.sites import SiteNames
@@ -484,7 +484,8 @@ def convention_report(verifier):
     disagree = 0
     other = 0
     for offset, key in verifier.stubs.listed_keys.items():
-        if key.family is None or key.family.name not in signatures_data.RECIPES:
+        recipes = signatures.recipes_for(key.tables.format_version).RECIPES
+        if key.family is None or key.family.name not in recipes:
             continue
         flag = verifier.convention_flags.get(offset)
         if key.family.kind != CALLED_BY_CODE:
@@ -493,7 +494,7 @@ def convention_report(verifier):
         if flag is None:
             continue
         compared += 1
-        if flag != signatures_data.RECIPES[key.family.name][0]:
+        if flag != recipes[key.family.name][0]:
             disagree += 1
     return compared, disagree, other
 

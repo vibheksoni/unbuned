@@ -2,14 +2,16 @@
 Fixed layout of a Bun ahead-of-time compiled image.
 
 Every constant here mirrors `Source/JavaScriptCore/aot/image/AOTImageFormat.h`
-and `AOTImageText.h` of oven-sh/WebKit at the commit that writes image format
-version 6 (d5aeaf8c9da331994dff962d76f65a3e219e725b), the engine half of
-Bun 1.5.0. Offsets in front of `ImageHeader::options` are asserted stable by
-that header, so they hold for every format version.
+and `AOTImageText.h` of oven-sh/WebKit at the commits that write image format
+version 6 (d5aeaf8c9da331994dff962d76f65a3e219e725b) and version 8
+(98ba5155977261a0fdb17431816ab17b7fff031b, the engine that Bun 1.5.0 pins).
+The two headers differ only in `imageFormatVersion`, so every constant here
+holds for both versions. Offsets in front of `ImageHeader::options` are
+asserted stable by that header, so they hold for every format version.
 """
 
 IMAGE_MAGIC = b'BUNAOT01'
-SUPPORTED_FORMAT_VERSIONS = (6,)
+SUPPORTED_FORMAT_VERSIONS = (6, 8)
 
 HEADER_FIXED_FORMAT = '<8sQ16sQQQQQII'
 OPTIONS_OFFSET = 80
@@ -77,7 +79,7 @@ NUMBER_RANGES_FIELDS = (
     'number_of_placed_constants',
 )
 NUMBER_RANGES_SIZE = 4 * len(NUMBER_RANGES_FIELDS)
-NUMBER_RANGES_OFFSETS = {6: 556}
+NUMBER_RANGES_OFFSETS = {6: 556, 8: 556}
 
 IMAGE_FLAG_NAMES = (
     'IsObfuscated',

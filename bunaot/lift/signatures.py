@@ -7,8 +7,8 @@ immediate of the key, how the arguments are passed, what the stub leaves in
 its result and what it clobbers. `signature_of` builds it from the key of the
 stub: the family and form it names, its count, and the immediate it carries.
 
-The recipes come from the engine source through `signatures_data`, and the
-meanings from `signatures_specs`. Inputs are named by role, and the roles are
+The recipes come from the engine source through `signatures_data_v<version>`,
+one module per image format version, and the meanings from `signatures_specs`. Inputs are named by role, and the roles are
 the names a template uses:
 
 * `this` is the receiver, in rax;
@@ -32,7 +32,7 @@ name of a family without a spec.
 
 import collections
 
-from . import signatures_data
+from . import signatures_data_v6, signatures_data_v8
 from .signatures_specs import SPECS, Spec
 
 StubSignature = collections.namedtuple(
@@ -61,6 +61,25 @@ TABLE_METHOD_NAMES = {
 KEY_COMPARISONS = 3
 ARGUMENT_ROLE_PREFIX = 'argument'
 GENERIC_TEMPLATE = '{family}({arguments})'
+RECIPE_MODULES = {6: signatures_data_v6, 8: signatures_data_v8}
+
+
+def recipes_for(format_version):
+    """
+    Give the recipe module of the engine that writes an image format version.
+
+    Args:
+        format_version (int): Image format version, such as 6.
+
+    Returns:
+        module: The generated module, with `RECIPES`, `UNRESOLVED` and `TABLE_METHODS`.
+
+    Raises:
+        KeyError: When no recipes exist for the format version.
+    """
+    if format_version not in RECIPE_MODULES:
+        raise KeyError('no stub signature recipes exist for image format {}'.format(format_version))
+    return RECIPE_MODULES[format_version]
 
 
 def condition_holds(condition, key):
@@ -92,7 +111,7 @@ def table_method_of(key):
     Returns:
         str: The name of the method, such as `MapSet`.
     """
-    return signatures_data.TABLE_METHODS[key.form // KEY_COMPARISONS]
+    return recipes_for(key.tables.format_version).TABLE_METHODS[key.form // KEY_COMPARISONS]
 
 
 def argument_registers_of(recipe, key):
@@ -294,7 +313,7 @@ def signature_of(stub_key):
     family = stub_key.family
     if family is None:
         return None
-    recipe = signatures_data.RECIPES.get(family.name)
+    recipe = recipes_for(stub_key.tables.format_version).RECIPES.get(family.name)
     if recipe is None:
         return None
     spec = SPECS.get(family.name)

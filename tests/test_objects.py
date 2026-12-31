@@ -8,7 +8,15 @@ import bunaot
 import unbuned
 from bunaot.errors import ImageError
 from bunaot.objects import ObjectTable
-from bunaot.objects_schema import FIELD_ACCESSOR, FIELD_OUT_OF_LINE, KIND_INSTANCE, LAYOUT_KINDS, NO_NUMBER
+from bunaot.objects_records import decode_layout_header
+from bunaot.objects_schema import (
+    FIELD_ACCESSOR,
+    FIELD_OUT_OF_LINE,
+    KIND_INSTANCE,
+    LAYOUT_KINDS,
+    LAYOUT_RECORD_SIZES,
+    NO_NUMBER,
+)
 from bunaot.program_tables import ProgramTables, TableRange
 from bunaot.text import IdentifierEntry
 
@@ -44,7 +52,7 @@ Fixed = collections.namedtuple('Fixed', [
 NO_LISTED = 1 << 31
 
 
-def pack_layout(kind, index, shape, size, fields=0, operands=0, orders=0, orders_offset=0):
+def pack_layout(kind, index, shape, size, fields=0, operands=0, orders=0, orders_offset=0, format_version=6):
     """
     Pack the `LayoutData` record of an object layout.
 
@@ -57,10 +65,13 @@ def pack_layout(kind, index, shape, size, fields=0, operands=0, orders=0, orders
         operands (int): Number of field operand words that follow the fields.
         orders (int): Number of key orders.
         orders_offset (int): Table offset of the list of key order offsets.
+        format_version (int): Image format version, which picks the record's layout.
 
     Returns:
-        bytes: The 32 bytes of the record.
+        bytes: The 32 bytes of a format 6 record, or the 28 bytes of a format 8 record.
     """
+    if format_version == 8:
+        return struct.pack('<IIIHHHHiI', kind, index, shape, size, orders, fields, operands, 0, orders_offset)
     return struct.pack('<IIIIHHIiI', kind, index, shape, size, fields, operands, orders, 0, orders_offset)
 
 
@@ -271,23 +282,24 @@ class FakeImage(object):
         self.format_version = format_version
 
 
-def build_scenario(builder=None, shapes=3):
+def build_scenario(builder=None, shapes=3, format_version=6):
     """
     Build a small image with a class, a record, an environment and every object table.
 
     Args:
         builder (SectionBuilder|None): Section to fill, a new one by default.
         shapes (int): Number of shapes the layouts table holds; the environment is the last one.
+        format_version (int): Image format version, which picks the layout of the `LayoutData` records.
 
     Returns:
         tuple: The `ObjectTable` and the `FakeTables` behind it.
     """
     builder = builder or SectionBuilder()
     builder.place(pack_class(7, 2, 1, 1))
-    class_layout = builder.place(pack_layout(KIND_INSTANCE, 0, 1, 32))
+    class_layout = builder.place(pack_layout(KIND_INSTANCE, 0, 1, 32, format_version=format_version))
     builder.place(pack_method(3, 0, 9) + pack_method(4, 1, 11) + pack_method(5, 0, 12))
     builder.place(pack_field(6, 0, 0))
-    record_layout = builder.place(pack_layout(0, 1, 2, 48, fields=3))
+    record_layout = builder.place(pack_layout(0, 1, 2, 48, fields=3, format_version=format_version))
     builder.place(pack_field(1, 16, 0) + pack_field(2, 24, 4) + pack_field(7, 24, 0, FIELD_OUT_OF_LINE))
     environment_layout = builder.place(struct.pack('<B3sIIIIIi', 3, b'\0\0\0', 1, 3, 6, 24, 2, 0))
     builder.place(struct.pack('<II', 7 | 1 << 31, 8) + struct.pack('<II', NO_NUMBER, 16 | 4 << 24))
@@ -338,7 +350,7 @@ def build_scenario(builder=None, shapes=3):
         {1: 'alpha', 2: 'beta', 3: 'greet', 4: 'size', 5: 'make', 6: 'registry', 7: 'gamma'},
         {5: 'Greeter', 6: 'Frame', 7: 'count'},
     )
-    return ObjectTable(FakeImage(), tables, text), tables
+    return ObjectTable(FakeImage(format_version), tables, text), tables
 
 
 def pack_number24_pair(first, second):
@@ -560,6 +572,50 @@ class ObjectTableSyntheticTest(unittest.TestCase):
         with self.assertRaises(IndexError):
             self.objects.allocation_rows.raw(9)
 
+
+
+class ObjectTableFormatEightTest(ObjectTableSyntheticTest):
+    """
+    The synthetic scenario again, with the 28 byte `LayoutData` records of format 8.
+    """
+
+    def setUp(self):
+        """
+        Build the scenario of format 8 for one test.
+        """
+        self.objects, self.tables = build_scenario(format_version=8)
+
+
+class LayoutRecordTests(unittest.TestCase):
+    """
+    The head of a `LayoutData` record in each format.
+    """
+
+    def test_each_format_reads_its_own_layout_of_the_record(self):
+        """
+        Format 8 keeps size and key order count as u16s in front of the field counts.
+        """
+        self.assertEqual(LAYOUT_RECORD_SIZES, {6: 32, 8: 28})
+        for version in (6, 8):
+            raw = pack_layout(
+                KIND_INSTANCE | 1 << 4, 5, 9, 40, fields=3, operands=2, orders=4, orders_offset=0x1234,
+                format_version=version,
+            )
+            self.assertEqual(len(raw), LAYOUT_RECORD_SIZES[version])
+            header = decode_layout_header(raw, version)
+            self.assertEqual(header.kind, KIND_INSTANCE)
+            self.assertTrue(header.is_derived)
+            self.assertEqual((header.index, header.shape, header.size), (5, 9, 40))
+            self.assertEqual((header.number_of_fields, header.number_of_field_operands), (3, 2))
+            self.assertEqual((header.number_of_orders, header.orders_offset), (4, 0x1234))
+
+    def test_a_record_of_format_8_read_as_format_6_goes_wrong(self):
+        """
+        The two layouts differ, so the reader must pick the one of the image's format.
+        """
+        raw = pack_layout(0, 1, 2, 48, fields=3, orders=1, format_version=8) + bytes(4)
+        header = decode_layout_header(raw, 6)
+        self.assertNotEqual((header.size, header.number_of_fields), (48, 3))
 
 @unittest.skipUnless(CLAUDE_EXECUTABLE.exists(), 'claude.exe is not installed')
 class ObjectTableRealBinaryTest(unittest.TestCase):

@@ -87,8 +87,9 @@ class ModuleTable(ExportTables):
         Decode the module tables of an image.
 
         Args:
-            image (Image): The image the tables belong to; its header function
-                count is used only when the tables carry no function numbering.
+            image (Image): The image the tables belong to; its format version
+                names the start step operations, and its header function count
+                is used only when the tables carry no function numbering.
             program_tables (ProgramTables): The program tables of the image.
             image_text (ImageText): The strings of the image.
 
@@ -98,6 +99,7 @@ class ModuleTable(ExportTables):
         """
         self.text = image_text
         self.tables = program_tables
+        self.format_version = image.format_version
         numbering = self._count('functionRecordNumbers')
         self.function_count = numbering if numbering else image.function_count
         records = self._read_records()
@@ -207,7 +209,7 @@ class ModuleTable(ExportTables):
         position = first
         while first and position < total:
             word = struct.unpack_from(START_STEP_FORMAT, self.step_raw, position * START_STEP_SIZE)[0]
-            operation, operand, has_flag = decode_start_step(word)
+            operation, operand, has_flag = decode_start_step(word, self.format_version)
             steps.append(StartStep(operation, operand, has_flag))
             if operation in START_ROW_ENDS:
                 break

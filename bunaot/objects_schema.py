@@ -4,7 +4,10 @@ Names, sizes and bit positions of the object records of a Bun ahead-of-time imag
 Each enumeration lists its enumerators in the order that the engine's schema
 declares them, so an enumerator's number is its index in the tuple. The bit
 positions follow `object/AOTLayoutData.h`, `object/AOTFieldTable.h`,
-`object/AOTPagedBitSet.h` and `object/AOTCellFormat.h` of format 6.
+`object/AOTPagedBitSet.h` and `object/AOTCellFormat.h` of formats 6 and 8.
+Format 8 narrows the size and the key order count of a `LayoutData` record to
+`u16`, which shrinks the record from 32 to 28 bytes; every other record is the
+same in both formats.
 """
 
 LAYOUT_KINDS = (
@@ -96,7 +99,7 @@ PAGED_BIT_SET_NARROW = 1
 PAGED_BIT_SET_HASHED = 3
 PAGED_BIT_SET_BITS_PER_PAGE = 64
 
-LAYOUT_RECORD_SIZE = 32
+LAYOUT_RECORD_SIZES = {6: 32, 8: 28}
 ENVIRONMENT_RECORD_SIZE = 28
 CLASS_RECORD_SIZE = 56
 EXTENSION_RECORD_SIZE = 16

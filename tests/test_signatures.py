@@ -7,12 +7,20 @@ import unittest
 
 from bunaot.engine import StubKey, tables_for
 from bunaot.engine.stub_key import GENERAL_PURPOSE_REGISTERS
-from bunaot.lift import signatures, signatures_data, signatures_specs
+from bunaot.lift import signatures, signatures_data_v6, signatures_specs
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(REPOSITORY, 'tools')
 CLAUDE_PATH = 'C:/Users/win/.local/bin/claude.exe'
 ENGINE_SOURCE = 'C:/Users/win/.cache/unbuned-ref/webkit/Source/JavaScriptCore/aot'
+ENGINE_SOURCE_V8 = 'C:/Users/win/.cache/unbuned-ref/webkit-f8/Source/JavaScriptCore/aot'
+ENGINE_SOURCES = {6: ENGINE_SOURCE, 8: ENGINE_SOURCE_V8}
+NEW_FAMILIES_OF_FORMAT_8 = (
+    'CallHostFunctionLookingUpBoxedCall',
+    'CallHostFunctionWithExecutable',
+    'CallValueCellBehindSlimTest',
+    'StepNativeIteratorFrontEnd',
+)
 FORM_SHIFT = 48
 COUNT_SHIFT = 42
 REGISTER_SHIFT = 33
@@ -37,14 +45,17 @@ def load_tool(name):
     return module
 
 
-def family_names():
+def family_names(format_version=6):
     """
-    List the stub family names of format 6 in the engine's order.
+    List the stub family names of a format in the engine's order.
+
+    Args:
+        format_version (int): Image format version, 6 by default.
 
     Returns:
         list: The names.
     """
-    return [family.name for family in tables_for(6).stub_families]
+    return [family.name for family in tables_for(format_version).stub_families]
 
 
 def make_key(family_name, form=0, count=0, register=None, immediate=None):
@@ -97,34 +108,65 @@ def table_form(method, comparison):
     Returns:
         int: The form index of `CallMethodOfTable` for the method and comparison.
     """
-    return signatures_data.TABLE_METHODS.index(method) * 3 + ['AnyValue', 'Bits', 'String'].index(comparison)
+    return signatures_data_v6.TABLE_METHODS.index(method) * 3 + ['AnyValue', 'Bits', 'String'].index(comparison)
 
 
 class SignatureDataTests(unittest.TestCase):
     def test_every_family_has_a_recipe_or_a_reason(self):
-        names = set(family_names())
-        recipes = set(signatures_data.RECIPES)
-        reasons = set(signatures_data.UNRESOLVED)
-        self.assertEqual(recipes | reasons, names)
-        self.assertEqual(recipes & reasons, set())
+        for version, module in signatures.RECIPE_MODULES.items():
+            names = set(family_names(version))
+            recipes = set(module.RECIPES)
+            reasons = set(module.UNRESOLVED)
+            self.assertEqual(recipes | reasons, names, version)
+            self.assertEqual(recipes & reasons, set(), version)
 
     def test_recipes_have_the_shape_the_evaluator_writes(self):
-        for name, recipe in signatures_data.RECIPES.items():
-            self.assertEqual(len(recipe), 7, name)
-            self.assertIsInstance(recipe[0], bool, name)
-            self.assertIn(recipe[3], (None, 'GPR', 'FPR', 'Flags'), name)
-            for operand in recipe[1]:
-                self.assertEqual(len(operand), 3, name)
+        for version, module in signatures.RECIPE_MODULES.items():
+            for name, recipe in module.RECIPES.items():
+                self.assertEqual(len(recipe), 7, (version, name))
+                self.assertIsInstance(recipe[0], bool, (version, name))
+                self.assertIn(recipe[3], (None, 'GPR', 'FPR', 'Flags'), (version, name))
+                for operand in recipe[1]:
+                    self.assertEqual(len(operand), 3, (version, name))
 
     def test_every_spec_names_a_recipe(self):
-        for name in signatures_specs.SPECS:
-            self.assertIn(name, signatures_data.RECIPES)
+        for version, module in signatures.RECIPE_MODULES.items():
+            for name in signatures_specs.SPECS:
+                self.assertIn(name, module.RECIPES, version)
 
     def test_table_methods_follow_the_engine_enum(self):
-        self.assertEqual(
-            signatures_data.TABLE_METHODS,
-            ('MapDelete', 'MapGet', 'MapHas', 'MapSet', 'SetAdd', 'SetDelete', 'SetHas'),
-        )
+        for module in signatures.RECIPE_MODULES.values():
+            self.assertEqual(
+                module.TABLE_METHODS,
+                ('MapDelete', 'MapGet', 'MapHas', 'MapSet', 'SetAdd', 'SetDelete', 'SetHas'),
+            )
+
+    def test_each_format_has_the_recipes_of_its_own_engine(self):
+        """
+        Format 8 names families that format 6 lacks, and only its recipes know them.
+        """
+        self.assertEqual(signatures.recipes_for(6).ENGINE_COMMIT, tables_for(6).commit)
+        self.assertEqual(signatures.recipes_for(8).ENGINE_COMMIT, tables_for(8).commit)
+        for name in NEW_FAMILIES_OF_FORMAT_8:
+            self.assertNotIn(name, family_names(6))
+            self.assertIn(name, family_names(8))
+            self.assertNotIn(name, signatures.recipes_for(6).RECIPES)
+            self.assertNotIn(name, signatures.recipes_for(6).UNRESOLVED)
+        self.assertIn('CallValueCellBehindSlimTest', signatures.recipes_for(8).RECIPES)
+        with self.assertRaises(KeyError):
+            signatures.recipes_for(7)
+
+    def test_a_key_of_format_8_reads_the_recipe_of_format_8(self):
+        """
+        A family whose number moved in format 8 still finds its own recipe.
+        """
+        tables = tables_for(8)
+        names = family_names(8)
+        bits = (names.index('CallHostFunctionWithExecutable') + 1) << FAMILY_SHIFT
+        signature = signatures.signature_of(StubKey(bits, tables))
+        self.assertIsNotNone(signature)
+        self.assertEqual(signature.family, 'CallHostFunctionWithExecutable')
+        self.assertEqual(signature.result, 'rax')
 
 
 class SignatureApiTests(unittest.TestCase):
@@ -192,7 +234,7 @@ class SignatureApiTests(unittest.TestCase):
         self.assertIsNone(signatures.signature_of(StubKey(0, tables_for(6))))
 
     def test_a_family_without_a_spec_gets_the_generic_template(self):
-        name = next(item for item in signatures_data.RECIPES if item not in signatures_specs.SPECS)
+        name = next(item for item in signatures_data_v6.RECIPES if item not in signatures_specs.SPECS)
         signature = signatures.signature_of(make_key(name))
         self.assertEqual(signature.template, '{family}({arguments})')
         self.assertEqual(signature.details['spec'], 'generic')
@@ -258,18 +300,29 @@ class GeneratorTests(unittest.TestCase):
             self.generator.check_definitions('C:/unused', sources)
 
 
-@unittest.skipUnless(os.path.isdir(ENGINE_SOURCE), 'the engine source checkout is not present')
 class GeneratedDataTests(unittest.TestCase):
     def test_the_committed_data_is_what_the_generator_writes_from_the_source(self):
+        """
+        Each version's module is what the generator writes from that version's engine source.
+        """
         generator = load_tool('generate_stub_signatures')
-        with tempfile.TemporaryDirectory() as directory:
-            output = os.path.join(directory, 'signatures_data.py')
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(generator.main(['--webkit', ENGINE_SOURCE, '--output', output]), 0)
-            with open(output, encoding='utf-8') as handle:
-                written = handle.read()
-        with open(os.path.join(REPOSITORY, 'bunaot', 'lift', 'signatures_data.py'), encoding='utf-8') as handle:
-            self.assertEqual(handle.read(), written)
+        checked = 0
+        for version, source in sorted(ENGINE_SOURCES.items()):
+            if not os.path.isdir(source):
+                continue
+            with tempfile.TemporaryDirectory() as directory:
+                output = os.path.join(directory, 'signatures_data.py')
+                arguments = ['--webkit', source, '--version', str(version), '--output', output]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(generator.main(arguments), 0)
+                with open(output, encoding='utf-8') as handle:
+                    written = handle.read()
+            name = 'signatures_data_v{}.py'.format(version)
+            with open(os.path.join(REPOSITORY, 'bunaot', 'lift', name), encoding='utf-8') as handle:
+                self.assertEqual(handle.read(), written, version)
+            checked += 1
+        if not checked:
+            self.skipTest('no engine source checkout is present')
 
 
 @unittest.skipUnless(os.path.exists(CLAUDE_PATH), 'claude.exe is not present')

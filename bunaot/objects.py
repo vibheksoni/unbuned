@@ -32,7 +32,7 @@ from .objects_schema import (
     FIELD_OUT_OF_LINE,
     FIELD_TABLE_FORM_SHIFT,
     KIND_INSTANCE,
-    LAYOUT_RECORD_SIZE,
+    LAYOUT_RECORD_SIZES,
     NO_CLASS_ROW,
 )
 from .objects_tables import ClassIndex, FieldMatrix, ShapeSets, TableView
@@ -95,7 +95,10 @@ class ObjectTable(object):
         self.layouts = TableView(program_tables, 'layouts', '<I')
         if len(self.layouts) != self.number_of_shapes + 1:
             raise ImageError('the layouts table has {} entries for {} shapes'.format(len(self.layouts), self.number_of_shapes))
-        self.reader = LayoutReader(program_tables, self.first_environment_shape, self.identifier_text, self.string_text)
+        self.format_version = image.format_version
+        self.reader = LayoutReader(
+            program_tables, self.first_environment_shape, self.identifier_text, self.string_text, image.format_version,
+        )
         self.class_index = ClassIndex(program_tables, fixed.number_of_layout_indices)
         self.field_matrix = FieldMatrix(program_tables, fixed.number_of_field_table_rows, fixed.number_of_field_table_columns)
         self.shape_sets = ShapeSets(program_tables)
@@ -455,7 +458,8 @@ class ObjectTable(object):
                 offset = self.layouts[shape]
                 if not offset:
                     continue
-                header = decode_layout_header(self.tables.at(offset, LAYOUT_RECORD_SIZE))
+                record = self.tables.at(offset, LAYOUT_RECORD_SIZES[self.format_version])
+                header = decode_layout_header(record, self.format_version)
                 if header.kind == KIND_INSTANCE:
                     self.instance_shape_cache[header.index].append(shape)
         return list(self.instance_shape_cache.get(class_index, []))

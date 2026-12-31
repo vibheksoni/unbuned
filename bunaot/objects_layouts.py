@@ -31,7 +31,7 @@ from .objects_schema import (
     EXTRA_PROPERTIES_SLOT_SIZE,
     FIELD_RECORD_SIZE,
     KIND_INSTANCE,
-    LAYOUT_RECORD_SIZE,
+    LAYOUT_RECORD_SIZES,
     METHOD_RECORD_SIZE,
     NO_BASE,
     NO_FUNCTION,
@@ -63,7 +63,7 @@ class LayoutReader(object):
     Decodes the object layouts and environments that a shape names.
     """
 
-    def __init__(self, tables, first_environment_shape, identifier_text, string_text):
+    def __init__(self, tables, first_environment_shape, identifier_text, string_text, format_version):
         """
         Bind the reader to the program tables and the name lookups of an image.
 
@@ -72,8 +72,11 @@ class LayoutReader(object):
             first_environment_shape (int): The first shape that names an environment rather than an object layout.
             identifier_text (callable): Maps an identifier number to its text, or None.
             string_text (callable): Maps a string number to its text, or None.
+            format_version (int): Image format version, which picks the layout of a `LayoutData` record.
         """
         self.tables = tables
+        self.format_version = format_version
+        self.layout_record_size = LAYOUT_RECORD_SIZES[format_version]
         self.first_environment_shape = first_environment_shape
         self.identifier_text = identifier_text
         self.string_text = string_text
@@ -104,15 +107,15 @@ class LayoutReader(object):
         Returns:
             Layout: The layout, with class data when its kind is an instance.
         """
-        header = decode_layout_header(self.tables.at(offset, LAYOUT_RECORD_SIZE))
+        header = decode_layout_header(self.tables.at(offset, self.layout_record_size), self.format_version)
         is_class = header.kind == KIND_INSTANCE
         class_header = None
         if is_class:
             prefix = (EXTENSION_RECORD_SIZE if header.has_extension else 0) + (EXTRA_PROPERTIES_SLOT_SIZE if header.has_extra_properties else 0)
             class_header = decode_class_header(self.tables.at(offset - prefix - CLASS_RECORD_SIZE, CLASS_RECORD_SIZE))
-        fields = self.decode_fields(offset + LAYOUT_RECORD_SIZE, header.number_of_fields)
+        fields = self.decode_fields(offset + self.layout_record_size, header.number_of_fields)
         operands_size = WORD_SIZE * header.number_of_field_operands
-        members_at = offset + LAYOUT_RECORD_SIZE + FIELD_RECORD_SIZE * header.number_of_fields + operands_size
+        members_at = offset + self.layout_record_size + FIELD_RECORD_SIZE * header.number_of_fields + operands_size
         members = self.decode_members(members_at, class_header)
         key_orders = self.decode_key_orders(header.orders_offset, header.number_of_orders)
         parent = expected_parent = constructor = None

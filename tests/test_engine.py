@@ -11,6 +11,7 @@ from bunaot.engine import InstanceSizes, StubKey, tables_for
 from bunaot.engine.stub_key import DEFAULT_FORMAT_VERSION
 
 ENGINE_SOURCE_VARIABLE = 'UNBUNED_ENGINE_SOURCE'
+ENGINE_SOURCE_V8_VARIABLE = 'UNBUNED_ENGINE_SOURCE_V8'
 TEST_BINARY_VARIABLE = 'UNBUNED_TEST_BINARY'
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GENERATOR_PATH = os.path.join(REPOSITORY, 'tools', 'generate_engine_tables.py')
@@ -226,6 +227,67 @@ class EngineTableTests(unittest.TestCase):
         self.assertEqual(DEFAULT_FORMAT_VERSION, 6)
 
 
+class FormatEightTableTests(unittest.TestCase):
+    """
+    Tests of the tables of format 8, which Bun 1.5.0 writes.
+    """
+
+    def setUp(self):
+        """
+        Load the tables of format 8.
+        """
+        self.tables = tables_for(8)
+
+    def test_counts_match_the_engine(self):
+        """
+        The families, forms, front ends and runtime table entries match the counts of engine 98ba5155.
+        """
+        self.assertEqual(self.tables.commit, '98ba5155977261a0fdb17431816ab17b7fff031b')
+        self.assertEqual(len(self.tables.stub_families), 382)
+        self.assertEqual(sum(len(row.forms) for row in self.tables.stub_families), 2130)
+        self.assertEqual(len(self.tables.front_end_rows), 9)
+        self.assertEqual(len(self.tables.runtime_entries), 655)
+
+    def test_new_entries_move_the_numbers_after_them(self):
+        """
+        Entries added in format 8 take numbers, so every later entry is numbered differently than in format 6.
+        """
+        entries = self.tables.runtime_entries
+        self.assertEqual(entries[0], 'operationAOTScopeHasBinding')
+        self.assertEqual(entries[16:18], ('operationAOTDefineAccessorsOfLiteral', 'operationAOTDefineAccessorsInSlots'))
+        self.assertEqual(entries[342], 'operationAOTFileGlobalProperty')
+        self.assertEqual(entries[481], 'operationAOTStepNativeIterator')
+        self.assertNotIn('operationAOTStepMatchIterator', entries)
+        self.assertEqual(entries[631], 'HandleException')
+        self.assertEqual(entries[651], 'RawStepNativeIterator')
+        self.assertEqual(entries[-1], 'RawNewArray')
+        self.assertEqual(len(set(entries)), len(entries))
+
+    def test_new_families_and_front_end_take_their_places(self):
+        """
+        The families and the front end added in format 8 sit where the engine lists them.
+        """
+        names = [row.name for row in self.tables.stub_families]
+        self.assertEqual(names[133], 'StepNativeIteratorFrontEnd')
+        self.assertEqual(names[152], 'CallValueCellBehindSlimTest')
+        self.assertEqual(names[173:175], ['CallHostFunctionLookingUpBoxedCall', 'CallHostFunctionWithExecutable'])
+        self.assertEqual(tuple(self.tables.front_end_rows[5]), ('StepNativeIterator', 'StepNativeIteratorFrontEnd'))
+
+    def test_instance_layout_is_shared_with_format_6(self):
+        """
+        The instance members did not change between the formats.
+        """
+        self.assertEqual(self.tables.instance_members, tables_for(6).instance_members)
+
+    def test_a_key_reads_the_names_of_its_own_format(self):
+        """
+        The same family number names a different family in each format.
+        """
+        bits = key_bits(self.tables, 'StepNativeIteratorFrontEnd')
+        self.assertEqual(StubKey(bits, self.tables).family.name, 'StepNativeIteratorFrontEnd')
+        self.assertNotEqual(StubKey(bits, tables_for(6)).family.name, 'StepNativeIteratorFrontEnd')
+
+
 class GeneratedModuleTests(unittest.TestCase):
     """
     Tests that the checked-in module is what the generator writes from the engine source.
@@ -250,6 +312,19 @@ class GeneratedModuleTests(unittest.TestCase):
         tables = tables_for(6)
         text = generator.generate(os.path.abspath(source), 6, tables.commit)
         with open(os.path.join(os.path.dirname(engine.__file__), 'v6.py'), encoding='utf-8') as handle:
+            self.assertEqual(text, handle.read())
+
+    def test_checked_in_module_of_format_8_matches_the_engine_source(self):
+        """
+        Regenerating format 8 from engine 98ba5155 reproduces the checked-in module byte for byte.
+        """
+        source = os.environ.get(ENGINE_SOURCE_V8_VARIABLE)
+        if not source or not os.path.isdir(source):
+            self.skipTest('set {} to the engine aot directory to regenerate the module'.format(ENGINE_SOURCE_V8_VARIABLE))
+        generator = load_generator()
+        tables = tables_for(8)
+        text = generator.generate(os.path.abspath(source), 8, tables.commit)
+        with open(os.path.join(os.path.dirname(engine.__file__), 'v8.py'), encoding='utf-8') as handle:
             self.assertEqual(text, handle.read())
 
 

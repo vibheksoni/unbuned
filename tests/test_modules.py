@@ -224,10 +224,11 @@ class FakeText(object):
 
 class FakeImage(object):
     """
-    An image stand-in that only has a header function count.
+    An image stand-in that only has a header function count and a format version.
     """
 
     function_count = 8
+    format_version = 6
 
 
 def sample_module_table(overrides=None):
@@ -443,8 +444,17 @@ class ModuleLayoutTests(unittest.TestCase):
         """
         The low four bits are the operation, bit four the flag, and the rest the operand.
         """
-        self.assertEqual(decode_start_step(85), ('finish', 2, True))
-        self.assertEqual(decode_start_step(8), ('return', 0, False))
+        self.assertEqual(decode_start_step(85, 6), ('finish', 2, True))
+        self.assertEqual(decode_start_step(8, 6), ('return', 0, False))
+
+    def test_format_8_adds_the_operations_that_run_requests(self):
+        """
+        Operations 12 and 13 start the modules of a run of requests in format 8, and have no name in format 6.
+        """
+        self.assertEqual(decode_start_step(12, 8), ('call_starts_of_requests', 0, False))
+        self.assertEqual(decode_start_step(13 | 4 << 5, 8), ('up_to_request', 4, False))
+        self.assertEqual(decode_start_step(8, 8), ('return', 0, False))
+        self.assertEqual(decode_start_step(12, 6)[0], 'value-12')
 
     def test_slot_splits_offset_and_representation(self):
         """

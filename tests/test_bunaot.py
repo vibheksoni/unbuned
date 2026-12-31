@@ -17,6 +17,7 @@ from bunaot.coded_texts import (
     CodedTexts,
 )
 from bunaot.prefix_code import PrefixCode, PrefixCodeReader
+from bunaot.program_tables import PROGRAM_TABLE_NAMES, ProgramTables
 
 HEADER_SIZE = 592
 NUMBERS_OFFSET = 556
@@ -201,9 +202,9 @@ def string_record(offset, length, is_16bit=False):
     return struct.pack('<II', offset << 8 | length, flags)
 
 
-def build_image(include_coded=True):
+def build_image(include_coded=True, format_version=6):
     """
-    Build a format 6 image that stores a string of every kind.
+    Build an image that stores a string of every kind, format 6 by default.
 
     String numbers: 1 identifier `alpha`, 2 private name whose text is string
     3, 3 to 7 string words (record, 16 bit record, listed, placed, long
@@ -211,6 +212,7 @@ def build_image(include_coded=True):
 
     Args:
         include_coded (bool): Whether to append coded texts.
+        format_version (int): Format version the header names; the layout is the same for 6 and 8.
 
     Returns:
         tuple: (image bytes, dict of expectations)
@@ -300,7 +302,8 @@ def build_image(include_coded=True):
     header = bytearray(HEADER_SIZE)
     struct.pack_into(
         layout.HEADER_FIXED_FORMAT, header, 0,
-        layout.IMAGE_MAGIC, 0x1122334455667788, b'I' * 16, size, code_offset, len(CODE), 0, len(CODE), 6, 0,
+        layout.IMAGE_MAGIC, 0x1122334455667788, b'I' * 16, size, code_offset, len(CODE), 0, len(CODE),
+        format_version, 0,
     )
     for index, name in enumerate(layout.SECTION_NAMES):
         struct.pack_into('<II', header, layout.SECTIONS_OFFSET + index * 8, *ranges[name])
@@ -461,6 +464,29 @@ class ImageHeaderTests(unittest.TestCase):
         self.assertEqual(image.header.numbers_offset, NUMBERS_OFFSET)
         self.assertEqual(image.header.numbers.end_of_identifiers, expected['end_of_identifiers'])
 
+    def test_format_8_reads_with_the_header_of_format_6(self):
+        """
+        Format 8 keeps the header of format 6, so its number ranges are found at the same offset.
+        """
+        self.assertEqual(layout.SUPPORTED_FORMAT_VERSIONS, (6, 8))
+        self.assertEqual(layout.NUMBER_RANGES_OFFSETS[8], NUMBERS_OFFSET)
+        data, expected = build_image(format_version=8)
+        image = bunaot.Image(data)
+        self.assertEqual(image.format_version, 8)
+        self.assertTrue(image.is_supported_version)
+        self.assertEqual(image.header.numbers_offset, NUMBERS_OFFSET)
+        self.assertEqual(image.header.code_offset, expected['code_offset'])
+        self.assertNotIn('unverified', bunaot.describe_image(image))
+        self.assertEqual(bunaot.ImageText(image).string(1), LATIN1)
+
+    def test_a_format_between_the_supported_ones_is_unverified(self):
+        """
+        Format 7 was never released, so the reader labels it unverified.
+        """
+        image = bunaot.Image(build_image(format_version=7)[0])
+        self.assertFalse(image.is_supported_version)
+        self.assertIn('format 7 (unverified version)', bunaot.describe_image(image))
+
     def test_number_ranges_are_found_when_their_offset_moves(self):
         """
         An engine with a longer runtime table moves the ranges; the validated search still finds them.
@@ -493,6 +519,35 @@ class ImageHeaderTests(unittest.TestCase):
         with self.assertRaises(bunaot.ImageError):
             bunaot.Image(bytes(data))
 
+
+
+class ProgramTableDirectoryTests(unittest.TestCase):
+    """
+    The directory of program tables in each format.
+    """
+
+    def test_format_8_drops_one_table_and_adds_another(self):
+        """
+        Format 8 drops `staticsLayout` and lists `identifiersOfEngineNames` behind `identifiersOfEngineSymbols`.
+        """
+        six, eight = PROGRAM_TABLE_NAMES[6], PROGRAM_TABLE_NAMES[8]
+        self.assertEqual((len(six), len(eight)), (103, 103))
+        self.assertIn('staticsLayout', six)
+        self.assertNotIn('staticsLayout', eight)
+        self.assertNotIn('identifiersOfEngineNames', six)
+        symbols = eight.index('identifiersOfEngineSymbols')
+        self.assertEqual(eight[symbols + 1], 'identifiersOfEngineNames')
+        self.assertEqual([name for name in six if name != 'staticsLayout'],
+                         [name for name in eight if name != 'identifiersOfEngineNames'])
+        self.assertEqual(eight.index('moduleStartSteps'), six.index('moduleStartSteps'))
+
+    def test_a_format_without_a_directory_is_refused(self):
+        """
+        Program tables of a format whose directory is not known are refused.
+        """
+        image = bunaot.Image(build_image(format_version=7)[0])
+        with self.assertRaises(bunaot.ImageError):
+            ProgramTables(image)
 
 class ImageTextTests(unittest.TestCase):
     """
