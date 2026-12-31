@@ -1,32 +1,50 @@
 ---
 import { limits } from '../data/limits';
+import { withFlags } from '../helpers/text';
+import SectionHead from './SectionHead.astro';
 ---
 
 <section class="section" id="limits">
   <div class="wrap">
-    <div class="section-head">
-      <h2>What it does not do.</h2>
-      <p>
-        Worth saying out loud, because a tool that hides its limits is worse than no tool. None of these
-        are bugs waiting to be fixed. They are what Bun puts in the file.
-      </p>
-    </div>
-
-    <div class="flow">
-      {limits.map((l) => (
-        <div class="plain">
-          <h3>{l.title}</h3>
-          <p>{l.body}</p>
-        </div>
-      ))}
+    <SectionHead
+      eyebrow="Limits"
+      title="What it does not do yet."
+      lede="Worth saying out loud. Some of these come from what the compiler or an obfuscator put in the file, and some are scope the tool does not cover yet."
+    />
+    <div class="cards">
+      {
+        limits.map((limit) => (
+          <div class="card item">
+            <h3>{limit.title}</h3>
+            <p set:html={withFlags(limit.body)}></p>
+          </div>
+        ))
+      }
     </div>
   </div>
 </section>
 
 <style>
-  .flow {
+  .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 30px 40px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .item {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+  }
+
+  .item p {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  @media (max-width: 760px) {
+    .cards {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

@@ -1,47 +1,52 @@
 ---
 import { faqs } from '../data/faq';
+import { issues, readme } from '../data/site';
+import { withFlags } from '../helpers/text';
+import SectionHead from './SectionHead.astro';
 ---
 
 <section class="section" id="faq">
   <div class="wrap">
-    <div class="section-head">
-      <h2>Common questions.</h2>
-      <p>
-        Anything missing here is probably answered in the
-        <a href="https://github.com/vibheksoni/unbuned/blob/master/README.md">README</a>, and the issue
-        tracker is open.
-      </p>
-    </div>
-
+    <SectionHead
+      eyebrow="FAQ"
+      title="Common questions."
+      lede="Anything missing here is probably answered in the README. The issue tracker is open too."
+    />
     <div class="faqs">
-      {faqs.map((f) => (
-        <details>
-          <summary>{f.question}</summary>
-          <p>{f.answer}</p>
-        </details>
-      ))}
+      {
+        faqs.map((faq) => (
+          <details>
+            <summary>{faq.question}</summary>
+            <p set:html={withFlags(faq.answer)}></p>
+          </details>
+        ))
+      }
     </div>
+    <p class="links">
+      <a href={readme} rel="noopener">Read the README</a>
+      <a href={issues} rel="noopener">Open an issue</a>
+    </p>
   </div>
 </section>
 
 <style>
-  details {
-    border-top: 1px solid var(--border);
+  .faqs {
+    border-top: 1px solid var(--border-strong);
   }
 
-  details:last-child {
+  details {
     border-bottom: 1px solid var(--border);
   }
 
   summary {
-    cursor: pointer;
-    padding: 22px 34px 22px 0;
+    position: relative;
+    padding: 24px 40px 24px 0;
     font-family: var(--display);
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 500;
     letter-spacing: -0.015em;
     list-style: none;
-    position: relative;
+    cursor: pointer;
   }
 
   summary::-webkit-details-marker {
@@ -51,12 +56,12 @@ import { faqs } from '../data/faq';
   summary::after {
     content: '';
     position: absolute;
-    right: 6px;
+    right: 8px;
     top: 50%;
     width: 9px;
     height: 9px;
-    border-right: 1.5px solid var(--faint);
-    border-bottom: 1.5px solid var(--faint);
+    border-right: 1.5px solid var(--accent);
+    border-bottom: 1.5px solid var(--accent);
     transform: translateY(-70%) rotate(45deg);
     transition: transform 0.18s ease;
   }
@@ -66,9 +71,17 @@ import { faqs } from '../data/faq';
   }
 
   details p {
-    margin: 0;
-    padding: 0 0 24px;
+    max-width: 74ch;
+    padding: 0 0 26px;
     color: var(--muted);
-    max-width: 72ch;
+    font-size: 16px;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin-top: 36px;
+    font-size: 15px;
   }
 </style>

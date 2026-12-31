@@ -1,0 +1,77 @@
+---
+import { cta, releases, repo } from '../data/site';
+---
+
+<section class="section cta-section" id="start">
+  <div class="wrap">
+    <div class="panel">
+      <div class="words">
+        <h2>{cta.title}</h2>
+        <p>{cta.body}</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href={repo} rel="noopener">View on GitHub</a>
+        <a class="button" href={releases} rel="noopener">Releases</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .panel {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px 48px;
+    padding: 56px;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--border-strong);
+    border-radius: 24px;
+    background: var(--surface);
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(50% 90% at 0% 0%, oklch(0.84 0.13 82 / 0.22), transparent 70%),
+      radial-gradient(40% 80% at 100% 100%, oklch(0.62 0.14 280 / 0.16), transparent 70%);
+  }
+
+  .words {
+    display: grid;
+    gap: 16px;
+    max-width: 52ch;
+  }
+
+  .words p {
+    color: var(--muted);
+    font-size: 17px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  @media (max-width: 640px) {
+    .panel {
+      padding: 36px 26px;
+    }
+
+    .actions {
+      width: 100%;
+      flex-direction: column;
+    }
+
+    .actions .button {
+      width: 100%;
+    }
+  }
+</style>

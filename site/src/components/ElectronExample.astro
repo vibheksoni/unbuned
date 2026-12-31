@@ -1,0 +1,27 @@
+---
+import { electron } from '../data/electron';
+import CodePanel from './CodePanel.astro';
+---
+
+<div class="exhibit" id="electron">
+  <div class="exhibit-head">
+    <p class="exhibit-num">03</p>
+    <div>
+      <h3>{electron.title}</h3>
+      <p class="lede">{electron.lede}</p>
+    </div>
+  </div>
+  <div class="split">
+    <div class="stack">
+      <CodePanel title="command" lang="sh" code={electron.command} />
+      <CodePanel title="output tree" lang="tree" code={electron.tree} />
+      <p class="caption">{electron.caption}</p>
+    </div>
+    <div class="stack">
+      <CodePanel title="findings.md" lang="md" code={electron.findings} />
+    </div>
+  </div>
+  <ul class="notes notes-wide">
+    {electron.notes.map((note) => <li>{note}</li>)}
+  </ul>
+</div>

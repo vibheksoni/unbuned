@@ -38,11 +38,20 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
     <img class={className} src={`${base}logos/freebuff.png`} alt="" width="88" height="88" decoding="async" />
   )
 }
+{
+  mark === 'amp' && (
+    <svg class={className} viewBox="0 0 225 225" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M112.5 40 190 185h-30l-47.5-89L65 185H35z" />
+      <path fill="currentColor" d="M84 140h57v15H84z" />
+    </svg>
+  )
+}
 
 <style>
-  .logo {
-    width: 62px;
-    height: 62px;
+  svg,
+  img {
     display: block;
+    width: 28px;
+    height: 28px;
   }
 </style>

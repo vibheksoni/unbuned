@@ -1,0 +1,103 @@
+---
+import { targets } from '../data/reverses';
+import { highlight } from '../helpers/highlight';
+import { withFlags } from '../helpers/text';
+import SectionHead from './SectionHead.astro';
+---
+
+<section class="section" id="reverses">
+  <div class="wrap">
+    <SectionHead
+      eyebrow="What it reverses"
+      title="Four kinds of JavaScript app, one tool."
+      lede="Each kind of app has its own reader. Everything after that, from naming to formatting and reports, is shared."
+    />
+    <div class="cards">
+      {
+        targets.map((target) => (
+          <article class="card target" style={`--c: ${target.color}`}>
+            <p class="tag">{target.tag}</p>
+            <h3>{target.title}</h3>
+            <p class="body" set:html={withFlags(target.body)}></p>
+            <p class="command">
+              <span class="prompt">$</span>
+              <code set:html={highlight(target.command, 'sh')} />
+            </p>
+            <p class="produces">{target.produces}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .target {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    padding: 32px;
+    overflow: hidden;
+  }
+
+  .target::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--c), transparent 85%);
+  }
+
+  .tag {
+    justify-self: start;
+    padding: 4px 11px;
+    border: 1px solid color-mix(in oklch, var(--c) 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--c) 13%, transparent);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--c);
+  }
+
+  .body {
+    color: var(--muted);
+    font-size: 15.5px;
+  }
+
+  .command {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--code-bg);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .produces {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    color: var(--faint);
+    font-size: 14px;
+  }
+
+  @media (max-width: 760px) {
+    .cards {
+      grid-template-columns: 1fr;
+    }
+
+    .target {
+      padding: 26px;
+    }
+  }
+</style>

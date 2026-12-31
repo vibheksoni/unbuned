@@ -1,0 +1,21 @@
+---
+import DeobfuscateExample from './DeobfuscateExample.astro';
+import ElectronExample from './ElectronExample.astro';
+import Gallery from './Gallery.astro';
+import LiftExample from './LiftExample.astro';
+import SectionHead from './SectionHead.astro';
+---
+
+<section class="section" id="examples">
+  <div class="wrap">
+    <SectionHead
+      eyebrow="Live examples"
+      title="Real output, not mockups."
+      lede="The Bun apps were really extracted with these commands. The lift and deobfuscation samples are real output on small programs. The Electron tree is illustrative, built from an invented app."
+    />
+    <Gallery />
+    <LiftExample />
+    <ElectronExample />
+    <DeobfuscateExample />
+  </div>
+</section>

@@ -1,46 +1,73 @@
 ---
-import { steps } from '../data/pipeline';
-import { repo } from '../data/site';
+import { pipelineIntro, steps } from '../data/pipeline';
+import { withFlags } from '../helpers/text';
+import SectionHead from './SectionHead.astro';
 ---
 
 <section class="section" id="how">
   <div class="wrap">
-    <div class="section-head">
-      <h2>What happens when you run it.</h2>
-      <p>
-        The tricky part is the end. Bun mixes readable text into the data it stores after the code, so a
-        simple search for the first unreadable byte cuts too early. unbuned starts from the last file it
-        is sure about and works forwards, so it can only ever leave a little too much, never eat real code.
-      </p>
-    </div>
-
-    <div class="flow">
-      {steps.map((s) => (
-        <div class="plain">
-          <h3>{s.title}</h3>
-          <p>{s.body}</p>
-        </div>
-      ))}
-    </div>
-
-    <p class="cap">
-      A 150 MB section is checked a chunk at a time inside Python's C code, so it stays quick even on the
-      big files. There is more detail in the <a href={repo}>README</a>.
-    </p>
+    <SectionHead eyebrow="How it works" title={pipelineIntro.title} lede={pipelineIntro.lede} />
+    <ol class="steps">
+      {
+        steps.map((step, index) => (
+          <li>
+            <span class="num">{String(index + 1).padStart(2, '0')}</span>
+            <h3>{step.title}</h3>
+            <p set:html={withFlags(step.body)}></p>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="note">{pipelineIntro.note}</p>
   </div>
 </section>
 
 <style>
-  .flow {
+  .steps {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 30px 40px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 44px 40px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
   }
 
-  .cap {
+  .steps li {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .steps p {
+    color: var(--muted);
+    font-size: 15.5px;
+  }
+
+  .note {
+    max-width: 74ch;
+    margin-top: 56px;
     color: var(--faint);
     font-size: 14.5px;
-    margin: 44px 0 0;
-    max-width: 74ch;
+  }
+
+  @media (max-width: 900px) {
+    .steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    .steps {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

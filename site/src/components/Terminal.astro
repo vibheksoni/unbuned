@@ -1,0 +1,91 @@
+---
+import type { Line } from '../data/types';
+import { highlight } from '../helpers/highlight';
+
+interface Props {
+  title: string;
+  lines: Line[];
+}
+
+const { title, lines } = Astro.props;
+---
+
+<div class="term">
+  <div class="bar">
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="title">{title}</span>
+  </div>
+  <div class="screen">
+    {
+      lines.map((line) => (
+        <p class:list={['line', line.kind]}>
+          {line.kind === 'cmd' && <span class="prompt">$</span>}
+          <span set:html={highlight(line.text, line.kind === 'cmd' ? 'sh' : 'text')} />
+        </p>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .term {
+    min-width: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--code-bg);
+    box-shadow: 0 40px 90px -44px oklch(0.84 0.13 82 / 0.45);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: oklch(0.36 0.01 285);
+  }
+
+  .title {
+    margin-left: 10px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--faint);
+  }
+
+  .screen {
+    padding: 20px 22px 24px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.75;
+    overflow-x: auto;
+  }
+
+  .line {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .line.cmd {
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+
+  .line.out {
+    padding-left: 18px;
+    color: var(--muted);
+  }
+
+  .prompt {
+    margin-right: 10px;
+  }
+</style>

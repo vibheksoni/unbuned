@@ -1,0 +1,83 @@
+---
+import { deobfuscate } from '../data/deobfuscate';
+import CodePanel from './CodePanel.astro';
+---
+
+<div class="exhibit" id="deobfuscate">
+  <div class="exhibit-head">
+    <p class="exhibit-num">04</p>
+    <div>
+      <h3>{deobfuscate.title}</h3>
+      <p class="lede">{deobfuscate.lede}</p>
+    </div>
+  </div>
+  <CodePanel title="command" lang="sh" code={deobfuscate.command} />
+  {
+    deobfuscate.pairs.map((pair) => (
+      <div class="pair">
+        <p class="pair-title">{pair.title}</p>
+        <div class="ba">
+          <CodePanel title="before" lang="js" code={pair.before} />
+          <span class="arrow" aria-hidden="true"></span>
+          <CodePanel title="after" lang="js" code={pair.after} />
+        </div>
+        <p class="caption">{pair.note}</p>
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .pair {
+    display: grid;
+    gap: 16px;
+    margin-top: 56px;
+  }
+
+  .pair-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .ba {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .arrow {
+    justify-self: center;
+    position: relative;
+    margin-top: 18px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    border: 1px solid oklch(0.84 0.13 82 / 0.35);
+  }
+
+  .arrow::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-right: 2px solid var(--accent);
+    border-top: 2px solid var(--accent);
+    transform: translate(-65%, -50%) rotate(45deg);
+  }
+
+  @media (max-width: 760px) {
+    .ba {
+      grid-template-columns: 1fr;
+    }
+
+    .arrow {
+      justify-self: center;
+      transform: rotate(90deg);
+    }
+  }
+</style>

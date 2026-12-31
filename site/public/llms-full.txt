@@ -1,213 +1,299 @@
 # unbuned
 
-Extract JavaScript from Bun-compiled executables.
+Reverse the JavaScript inside your apps.
 
 Source: https://github.com/vibheksoni/unbuned
 Site: https://vibheksoni.com/unbuned/
 License: MIT
+Latest tagged release: v1.1.0. The AOT lifter, Electron support and the deobfuscating formatter are on master and are not in that tag.
 
-## Read the JavaScript inside any Bun executable.
+One tool, four kinds of JavaScript app. unbuned is a single, dependency-free Python tool. Point it at a Bun executable, a Bun AOT build or an Electron app, and it writes readable, named JavaScript you can search, diff and audit.
 
-A Bun app is just JavaScript wrapped up in a binary. unbuned takes the wrapper off and writes the
-JavaScript to a file you can open, search and read.
+Facts: 0 third-party packages. Python 3.7+. 4 kinds of app: Bun executables, Bun AOT builds, Electron apps, obfuscated JavaScript. 3 operating systems: Windows, macOS, Linux.
 
-One Python file. Nothing to install. Python 3.6 or newer. Windows, macOS and Linux.
+Example:
+    python unbuned.py app.exe
 
-## One file in. JavaScript out.
+## Four kinds of JavaScript app, one tool
 
-unbuned is a single Python file. You point it at an executable, and it gives you back the JavaScript that
-app was built from. It does not decompile anything, because it does not have to: the code is already in
-there, just hidden behind a section header and a lot of binary noise.
+Each kind of app has its own reader. Everything after that, from naming to formatting and reports, is shared.
 
-Find the bundle: looks inside the .exe, .app or Linux binary for the section where Bun keeps the app.
+Bun executables: pulls the JavaScript bundle out of Windows PE, macOS Mach-O and Linux ELF builds. Modules keep the paths Bun recorded, original TypeScript comes back from source maps, and embedded files are named from the module graph.
+    python unbuned.py app.exe --all
+    Produces: bundle, modules, original sources and assets.
 
-Cut away the binary: walks through the files in that section and works out where the code stops and the
-data starts.
+Bun AOT builds: apps compiled with bun build --compile --aot ship machine code instead of a bundle. unbuned reads the BUNAOT01 image, decodes x86-64 and ARM64 code with its own decoders, and lifts every function back to JavaScript.
+    python unbuned.py app.exe --lift
+    Produces: one JavaScript file per source module.
 
-Write the JavaScript: saves the result exactly as it found it, so nothing is quietly changed on the way
-out.
+Electron apps: reads app.asar in pure Python, including app.asar.unpacked, and refuses any path that would leave the output folder. Webpack and rspack bundles are split into one formatted file per module, each named only from evidence in its own code.
+    python unbuned.py SomeApp/
+    Produces: modules, modules.json and findings.md.
 
-Ask for everything with --all, and you get the whole tree:
+Obfuscated and minified code: a full ECMAScript parser and Prettier-style printer, written in Python. Packers, eval payloads, obfuscator.io string arrays and JSFuck are unpacked statically, and minified code is deminified back into statements, braces and plain literals.
+    python unbuned.py bundle.js
+    Produces: readable JavaScript. The formatter never runs the code it reads.
 
-    output/droid/droid.js                all the JavaScript
-    output/droid/manifest.json           what is in each file
-    output/droid/modules/                one file per part
-    output/droid/sources/                the original source
-    output/droid/assets/                 images and other files
-    output/droid/bytecode/               the code Bun compiled
+## How it works
 
-## Built for the moment a Bun app lands on your disk and you just want to read it.
+Every target goes through the same stages. Only the readers change, so the output looks the same whichever app you open.
 
-Most of the time you want the JavaScript, fast, without setting up a whole reversing project first. So:
-clone it, run one command, and get a file you can search straight away.
+01 Identify the container: Windows PE, macOS Mach-O (thin or universal), Linux ELF or an asar archive. Each one has its own reader.
+02 Find the payload: the .bun section of a Bun build, the .bundata section of an AOT build, or the file index of an asar archive.
+03 Read the metadata: Bun module graph, AOT image tables or the asar file list say what is inside and where each file came from.
+04 Split or lift: bundles are cut into modules, AOT machine code is lifted function by function, and webpack or rspack chunks are split per module.
+05 Name from evidence: real paths come from the graph. Anything else is named only from what the code says about itself: a licence banner, a class name or a message id. Nothing is invented.
+06 Format and report: --format unpacks, deobfuscates and deminifies. Electron apps also get findings.md, listing prompts, feature flags and URLs with their file and line.
 
-Nothing to install: one file, standard library only, Python 3.6 or newer. No pip install and no build
-step to get through before you can look at a file.
+Everything runs on the standard library. Lifting and Electron formatting use worker processes, set with -j.
 
-Real file names: Bun keeps a list of every file it packed in. unbuned reads that list, so you get names
-like 0008-droid.js instead of chunk-9fxe9jf7.js.
+## Live examples
 
-Output you can trust: the file is written byte for byte, exactly as it was inside the binary. Formatting
-only changes the layout, never the code.
+The Bun apps were really extracted with these commands. The lift and deobfuscation samples are real output on small programs. The Electron tree is illustrative, built from an invented app.
 
-Please use it for reverse engineering, security research, malware analysis, learning and recovery work.
-Respect the licence of what you are looking at, and the law where you are.
+### Real Bun apps
 
-## Example run
+Factory Droid (droid.exe, 275 MB, 623 modules, 4,914 sources)
+    python unbuned.py droid.exe -o output/droid/full --all --format
+    Modules: 623 files in output/droid/full/modules
+    Assets: 80 files in output/droid/full/assets [decompressed]
+    Asset names from module graph: 80 of 80
+    Sources: 4914 files in output/droid/full/sources from 473 source maps
+    Original source bytes: 42,608,826
+    Agent logic, model settings and app flows. The source maps put back 4,914 original files, each under its real path.
+    https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe
 
-    $ python unbuned.py droid.exe
+Freebuff (freebuff.exe, 142 MB, 1 module, 1,241 sources)
+    python unbuned.py freebuff.exe -o output/freebuff/full --all --format
+    Modules: 1 files in output/freebuff/full/modules
+    Assets: 22 files in output/freebuff/full/assets [decompressed]
+    Sources: 1241 files in output/freebuff/full/sources from 1 source maps
+    Original source bytes: 13,456,751
+    Pre-bundled and minified into one 7.4 MB module. The source map puts 1,241 original files back in their real layout, under src/, common/ and packages/.
+    https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090
 
-    Extracted: output/droid/droid.js
-    Size: 14,102,812 bytes
-    Container: pe (.bun section, 41,171,402 bytes at offset 114079744)
-    JavaScript: 14,102,812 bytes at section offset 31
-    Modules: 1
-    Module graph: 20 embedded files
-    Entry point: B:/~BUN/root/droid.exe
-    Sources: 4331 original files recovered from 1 source maps
+Slate (slate.exe, 22.4 MB of JavaScript, 2 modules, 16 files)
+    python unbuned.py slate.exe -o output/slate/full --all --format
+    JavaScript: 22.4 MB, formatted
+    Modules: 2, both ES modules
+    Embedded files: 16, all named from the module graph
+    Proprietary, with no public source anywhere. Extracting the bundle was the only way to read the code, and it is an OpenCode fork.
+    Unpacked copy: slate-full.7z on the v1.1.0 release.
+    https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary
 
-## Four real apps, opened up.
+Amp CLI (amp.exe, 103.9 MB, 2 modules, 1 asset)
+    python unbuned.py amp.exe -o output/amp/full --all --format
+    JavaScript: 13.2 MB, formatted, UTF-8
+    Modules: 2
+    Entry point: B:/~BUN/root/amp-windows-x64.exe
+    Asset: 0000-keyring.win32-x64-msvc-108knn1q.node, 427,520 bytes
+    The bundle is UTF-16 inside the binary. unbuned decodes it to plain UTF-8 JavaScript, and node --check parses the result.
+    https://github.com/vibheksoni/unbuned/blob/master/README.md#4-amp-cli-ampexe-001790956876
 
-These are real Bun apps unbuned has been run against. The extractions are not committed, since they are
-other people's code.
+Cline CLI (cline.exe, 111.9 MB, 212 modules, 13 assets)
+    python unbuned.py cline.exe -o output/cline/full --all --format
+    Modules: 212
+    js length: 18386663
+    rebuilt length: 18386663
+    identical: True
+    Unbundled, with 212 ES modules that reassemble byte for byte into the original JavaScript. The extracted CLI prints the same output as the original for every read-only command tried.
+    Embedded payloads stay byte exact. Before: "; Query from: https: //raw.githubusercontent.com/tree-sitter/..."  After: "; Query from: https://raw.githubusercontent.com/tree-sitter/..."
+    https://github.com/vibheksoni/unbuned/blob/master/README.md#5-cline-cli-clineexe-3068
 
-- Factory Droid, Factory. droid.exe, 19.8 MB, 623 files. Agent logic, model settings and the app flows,
-  plus 4,914 original source files from its source maps.
-  https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe
-- Freebuff, Freebuff. freebuff.exe, 7.4 MB, 1 file. Minified down to a single module, and its source map
-  puts all 1,241 original files back.
-  https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090
-- Slate, Random Labs. slate.exe, 22.4 MB, 2 files. No public source anywhere, so reading it meant taking
-  it apart. An OpenCode fork.
-  https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary
-- Cline CLI, Cline. cline.exe, 18.4 MB, 212 files. Unbundled, with every chunk named the way Bun recorded
-  it.
-  https://github.com/vibheksoni/unbuned/blob/master/README.md#5-cline-cli-clineexe-3068
+### Bun AOT: machine code lifted back to JavaScript
 
-## What happens when you run it.
+An AOT build has no JavaScript inside it, only native code. unbuned decodes that code, rebuilds the control flow and writes every function out, grouped by the source module it came from.
 
-The tricky part is the end. Bun mixes readable text into the data it stores after the code, so a simple
-search for the first unreadable byte cuts too early. unbuned starts from the last file it is sure about
-and works forwards, so it can only ever leave a little too much, never eat real code.
+    python unbuned.py app.exe --lift
 
-Work out what kind of file it is: Windows, Mac or Linux. The Mac build can hold several versions in one
-file, so unbuned picks the right one.
+Output tree:
+    output/app/functions/modules/
+      one file per source module
+    output/app/functions/unplaced/
+      functions no module claims
+    output/app/functions/runtime.js
+      what the lifter's invented names mean
+    output/app/functions.json
+      every unit: file, FunctionID, name
 
-Find the part Bun uses: every Bun app keeps its code in a section called .bun. unbuned reads the section
-table to find it.
+Lifted output from a small test program built for this page:
 
-Start at the first file: the code begins with a // @bun marker. Starting from a known spot means unbuned
-can only ever cut too little, never too much.
+    function unlock(a0, a1) {
+      if (!(a0._14 & 1)) {
+        return "already open";
+      }
+      if (a1 === "opensesame") {
+        a0._14 = false;
+        return "welcome in";
+      }
+      const t2 = a0._18 + 1 - (a0._18 >>> 53);
+      a0._18 = t2;
+      return t2 <= 3 ? "wrong code" : "alarm";
+    }
 
-Walk through each file: Bun separates the compiled files with a marker and a null byte. unbuned counts
-them all and notes where each one starts.
+Notes: fields the image does not record are written by offset, so _14 and _18 are fields of the object the function receives. Bit 0 of _14 is set while the lock is closed. The right code clears it, and after that every call returns "already open". Each wrong code adds one to _18. Once the counter passes 3, the function answers "alarm". The control flow is structured: early returns and one ternary, with no goto markers in this function.
 
-Find where the code stops: it counts the bytes that are not text, then checks for the comments Bun writes
-at the end of the code.
+### Electron: an app.asar split into modules, with findings
 
-Read the list of packed files: Bun stores a list of every file it put in the app, with names, sources and
-assets. That is where the real names come from.
+Point unbuned at an app folder, the folder of its executable or an app.asar. The archive is read in pure Python, every script is formatted, and the bundle is split into one file per module.
 
-Write the file out: the JavaScript is saved exactly as it was, with no re-encoding, and the file is never
-loaded fully into memory.
+    python unbuned.py SomeApp/resources/app.asar -o output/someapp
 
-## Getting started.
+Output tree (illustrative, made-up app):
+    app.asar/
+      .vite/build/main/
+        _chunk.js
+        modules.json
+        modules/config-loader-2370.js
+        modules/composer/attach-Kq9x.js
+        modules/unnamed/5517.js
+        vendor/lodash/8126.js
+      findings.md
+      findings.json
+
+findings.md excerpt (illustrative):
+    # Findings: app.asar
+
+    ## Prompts
+
+    - .vite/build/main/modules/composer/attach-Kq9x.js:14
+      "You are a helpful assistant. Summarize the attached file in three bullets."
+
+    ## Feature flags
+
+    - new-composer-layout  .vite/build/main/modules/composer/attach-Kq9x.js:88
+    - attachment-preview  .vite/build/main/_chunk.js:2041
+
+    ## URLs
+
+    - api.example.com (2)
+      https://api.example.com/v1/sessions  .vite/build/main/_chunk.js:412
+
+Notes: vendor/lodash/8126.js is named from the library banner that its own code carries. modules/composer/ is a feature folder, grouped by the translated message ids its modules use. modules/unnamed/5517.js keeps its numeric id, because nothing in its code names it. findings.md lists prompts, feature flags and URLs with their file and line. findings.json holds the full text.
+
+### Obfuscated and minified code, read again
+
+The formatter never runs the code it reads. It unpacks the string array statically, folds the constants, then rewrites the minified statements into ordinary ones.
+
+    python unbuned.py bundle.js
+
+obfuscator.io string array, before:
+    var _0x1a2b = ['log', 'Hello, world!'];
+    (function (_0x3c4d, _0x5e6f) {
+      var _0x7a8b = function (_0x9c0d) {
+        while (--_0x9c0d) {
+          _0x3c4d['push'](_0x3c4d['shift']());
+        }
+      };
+      _0x7a8b(++_0x5e6f);
+    }(_0x1a2b, 0x1f4));
+    var _0x2b3c = function (_0x4d5e, _0x6f7a) {
+      _0x4d5e = _0x4d5e - 0x0;
+      var _0x8b9c = _0x1a2b[_0x4d5e];
+      return _0x8b9c;
+    };
+    console[_0x2b3c('0x0')](_0x2b3c('0x1'));
+obfuscator.io string array, after:
+    console.log("Hello, world!");
+
+Minified statements and literals, before:
+    a&&b(),c?d():e();
+    var ok=!0,nothing=void 0;
+minified statements and literals, after:
+    if (a) {
+      b();
+    }
+    if (c) {
+      d();
+    } else {
+      e();
+    }
+    var ok = true;
+    var nothing = undefined;
+
+## Options
+
+Clone it and run it. There is no install step.
 
     git clone https://github.com/vibheksoni/unbuned.git
     cd unbuned
+    python unbuned.py app.exe --inspect
+    python unbuned.py app.exe --all --format
 
-    # take a look first, write nothing
-    python unbuned.py droid.exe --inspect
+Run --inspect first to see what is inside a file without writing anything. Output goes to output/<name>/, and the JavaScript lands in output/<name>/<name>.js.
 
-    # now pull the JavaScript out
-    python unbuned.py droid.exe
+Output
+- -o, --output DIR (All): write to DIR instead of output/<name>
+- -a, --all (Bun): modules, sources, assets, manifests and bytecode in one pass
+- -m, --modules (Bun): one file per compiled module, plus manifest.json
+- --sources (Bun): original sources recovered from the source maps
+- --assets (Bun): non-JavaScript files the executable embeds
+- --bytecode (Bun): the JavaScriptCore bytecode regions around the JavaScript
+- --skip-existing (All): never overwrite an existing output file
+- -q, --quiet (All): suppress progress output
 
-    # or everything at once, formatted to read
-    python unbuned.py droid.exe --all --format
+Formatting
+- --format (Bun): format, deobfuscate and deminify the JavaScript. Electron scripts are always formatted.
+- --indent N (Bun): spaces per indentation level with --format (default 2)
+- --wrap-at N (Bun): column where --format wraps long lines (default 100, 0 disables)
 
-It writes to output/droid/droid.js. Open it, search it, or diff it against the next build.
+Inspection
+- --inspect (All): report on the file without writing anything
+- --json (All): emit the inspection report as JSON
+- --arch CPU (Bun): pick a slice from a universal Mach-O by CPU type
+- --chunk-size N (Bun): boundary scan granularity (default 1000)
+- --threshold F (Bun): non-text ratio that ends the JavaScript (default 0.3)
 
-## Every flag
+AOT lifting
+- --lift (AOT): lift the compiled functions back to JavaScript
+- --lift-first N (AOT): first unit to lift (default 0)
+- --lift-count N (AOT): number of units to lift, for a quick sample (default all)
+- -j, --jobs N (AOT, Electron): worker processes: one per CPU for lifting, up to four for Electron formatting
 
-- -o, --output DIR: save somewhere else
-- -m, --modules: one file per part, plus a manifest
-- --assets: also pull out images and other files
-- --sources: also pull out the original source
-- --bytecode: also save the compiled code Bun made
-- -a, --all: all of the above in one go
-- --format: tidy up the code so it is easier to read
-- --indent N: spaces per level, default 2
-- --wrap-at N: line length, default 100, 0 turns it off
-- --inspect: report what is inside without writing anything
-- --json: same report, as JSON
-- --arch CPU: pick a version from a Mac universal build
-- --chunk-size N: how finely to scan, default 1000
-- --threshold F: how much non-text ends the code, default 0.3
-- --skip-existing: never overwrite a file that is already there
-- -q, --quiet: say less
+Electron
+- --include PATTERN (Electron): write only the archive paths that match a glob or substring. Repeatable.
 
-## What people use it for.
+## Limits
 
-Looking inside an app: see how a shipped app works without building a whole decompiler first.
+- Bun AOT scope: only image formats 6 and 8, written by Bun 1.4 and 1.5, on x86-64 and ARM64. Obfuscated AOT builds leave out most function names and all source positions.
+- Lifted code is a reading aid: it is not source you can rebuild or run. Functions without a recorded name are called f followed by their FunctionID, and a few very large functions keep some jumps as goto markers.
+- Lifting takes minutes: a full lift of a large program runs for minutes. Use --lift-count to lift a sample first.
+- Deobfuscation is static: custom or self-defending obfuscation, control-flow flattening and dead-code injection stay in place. Code the parser cannot read falls back to a whitespace-only layout.
+- Names stay as Bun wrote them: a file Bun called chunk-9fxe9jf7.js is still called that. The names are real, but hashed ones stay hashed, and the original import graph is not rebuilt.
+- Original files need source maps: original TypeScript comes back only when the build embedded source maps. Without them the output is the bundled JavaScript.
+- Electron names need evidence: a module is named only from evidence in its own code. Most modules of a production bundle carry none, so they keep their numeric id.
+- Bytecode stays as bytecode: JavaScriptCore bytecode is dumped raw and is not turned back into source. The end of the JavaScript is found by measuring, so the final line can be trimmed.
 
-Security research: check a released app for hidden phone-home calls, keys or odd behaviour.
+## What people use it for
 
-Malware analysis: take apart a suspicious dropper or loader and see what it actually runs.
+- Looking inside an app: see how a shipped Bun, Electron or AOT app works without building a whole decompiler first.
+- Security research: audit a released app for URLs, feature flags and calls it makes. Electron findings list each one with its file and line.
+- Malware analysis: take apart a suspicious dropper or loader and see what it actually runs, from a Bun binary, an AOT build or an Electron shell.
+- Recovering lost code: the project is gone but the executable is still around. Get the logic back as readable JavaScript.
+- Reading minified code: unpack obfuscator.io, packer and eval-style scripts, then read them as ordinary statements.
+- Challenges and CTFs: get to the code fast when the clock is running.
 
-Recovering lost code: the project is gone but the executable is still around. Get the logic back.
+## Common questions
 
-Learning: see how real apps pack up their code and dependencies.
+What does unbuned reverse? Four kinds of JavaScript app. Bun executables on Windows, macOS and Linux give back their JavaScript bundle, modules and original sources. Bun AOT builds, which ship machine code, are lifted back to JavaScript. Electron apps are unpacked from app.asar and split into modules. Obfuscated and minified code is unpacked and deminified by the built-in formatter.
 
-Challenges and CTFs: get to the code fast when the clock is running.
+Do I need to install anything? No. unbuned is one Python file with its own packages, and it uses only the standard library. Python 3.7 or newer is enough. The one optional extra is zstandard, which unpacks the Zstandard-compressed assets some bundles embed. Without it those files are kept compressed.
 
-## What it does not do.
+Does it run the app or the code? No. Bun and Electron extraction read the file, AOT lifting decodes machine code, and the deobfuscator never runs the code it reads.
 
-Worth saying out loud, because a tool that hides its limits is worse than no tool. None of these are bugs
-waiting to be fixed. They are what Bun puts in the file.
+Which Bun AOT builds does it support? Bun AOT images in formats 6 and 8, written by Bun 1.4 and 1.5, on x86-64 and ARM64, for Windows, macOS and Linux (glibc and musl). Format 8 has been checked on x86-64 builds only, because Bun cannot cross-compile AOT images.
 
-JavaScript only: it pulls out the JavaScript and the files packed next to it. It does not touch compiled
-machine code.
+How long does lifting take? Minutes on a large program. A program with 326,579 compiled functions lifts with 0 failures. Use --lift-count to lift a sample first, and -j to choose the number of workers, since each worker holds its own copy of the image tables.
 
-Names stay as Bun wrote them: a file Bun called chunk-9fxe9jf7.js is still called that. The names are the
-real ones, but hashed ones stay hashed.
+Can it get the original source files back? When the app shipped source maps, yes. unbuned unpacks them and writes the original files into a folder that keeps their real paths. Factory Droid and Freebuff both ship source maps, so thousands of files come back.
 
-Original files need source maps: the before-bundling code is only there if the app shipped source maps
-with it.
+How does it name things? Bun bundles get the real paths Bun recorded in its module graph. Electron modules are named only from evidence in their own code, such as a licence banner, a class name or message ids, and keep their numeric id otherwise. Lifted functions without a recorded name are called f followed by their FunctionID. Nothing is invented.
 
-The last file can be cut short: the end of the code is worked out by measuring, so the final line can be
-trimmed. Bytecode never sneaks in.
+Is lifted code something I can run? No. It is a reading aid that shows the logic in JavaScript. It is not source you can rebuild or run unchanged.
 
-Formatting only moves things around: it never renames, reorders or rewrites code. Very long lines stay
-long.
+Am I allowed to use it? It is meant for reverse engineering, security research, malware analysis, learning and recovering your own code. Respect the licence of the software you look at, any contract you agreed to, and the law where you live. Extracted or lifted code still belongs to whoever wrote the program.
 
-Bytecode stays as bytecode: compiled JavaScriptCore is saved as-is. Turning it back into source is not
-something this does.
-
-## Common questions.
-
-What does unbuned actually do? It takes the JavaScript out of an app that was built with Bun. It finds the
-.bun part of the file, works out where the code stops and the rest of the data begins, and saves the code
-as a normal .js file you can open in any editor.
-
-Do I need to install anything? No. unbuned is one Python file that uses the standard library. If you have
-Python 3.6 or newer, you are ready to go. There is nothing to install.
-
-What kinds of files does it work on? Windows .exe files, Mac apps, and Linux binaries built with Bun. If a
-file does not have the usual section table, unbuned searches the whole file for Bun markers instead.
-
-Can it get the original source files back? When the app shipped source maps, yes. unbuned unpacks them and
-writes the original files into a folder that keeps their real names. Factory Droid and Freebuff both
-ship source maps, so thousands of files come back.
-
-How does it know the real file names? Bun writes a list of every file it packed into the app before the
-code itself. unbuned reads that list, so files come back with the names they had on the developer machine
-instead of made-up ones.
-
-Am I allowed to use it? It is meant for reverse engineering, security research, malware analysis, learning
-and recovering your own code. Please respect the licence of the software you look at, any contract you
-agreed to, and the law where you live.
-
-## Elsewhere.
+## Elsewhere
 
 - FreeTheAI: free OpenAI-compatible API with 70+ models. https://freetheai.org
 - Freebuff: desktop coding agent. https://freebuff.dev

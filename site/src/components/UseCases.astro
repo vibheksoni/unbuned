@@ -1,32 +1,57 @@
 ---
 import { usecases } from '../data/usecases';
+import SectionHead from './SectionHead.astro';
 ---
 
-<section class="section" id="usecases">
+<section class="section" id="use">
   <div class="wrap">
-    <div class="section-head">
-      <h2>What people use it for.</h2>
-      <p>
-        The same three commands work whether you are checking a download you do not trust, getting code
-        back from an executable that outlived its project, or just curious how an app was built.
-      </p>
-    </div>
-
-    <div class="flow">
-      {usecases.map((u) => (
-        <div class="plain">
-          <h3>{u.title}</h3>
-          <p>{u.body}</p>
-        </div>
-      ))}
+    <SectionHead
+      eyebrow="Who it is for"
+      title="What people use it for."
+      lede="The same command covers a download you do not trust, code back from an executable that outlived its project, and a curious look at how an app was built."
+    />
+    <div class="grid">
+      {
+        usecases.map((usecase) => (
+          <div class="item">
+            <h3>{usecase.title}</h3>
+            <p>{usecase.body}</p>
+          </div>
+        ))
+      }
     </div>
   </div>
 </section>
 
 <style>
-  .flow {
+  .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 30px 40px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px 40px;
+  }
+
+  .item {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .item p {
+    color: var(--muted);
+    font-size: 15.5px;
+  }
+
+  @media (max-width: 900px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

@@ -4,11 +4,11 @@
 
 # unbuned
 
-**Extract JavaScript from Bun-compiled executables, and lift Bun AOT native code back to JavaScript**
+**Reverse JavaScript apps: Bun executables, Bun AOT native images, Electron apps, and minified or obfuscated JavaScript**
 
-The easiest Bun decompiler-style JavaScript extractor for reverse engineering, malware analysis, security research, and code recovery. It also turns `bun build --compile --aot` executables, which ship machine code instead of JavaScript, back into readable JavaScript.
+One zero-dependency Python tool for reverse engineering, malware analysis, security research, and code recovery. Point it at a Bun-compiled executable, a `bun build --compile --aot` executable that ships machine code instead of JavaScript, an Electron app or its `app.asar` archive, or a minified bundle, and it hands back readable, organized JavaScript.
 
-[![Python](https://img.shields.io/badge/Python-3.6+-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/Python-3.7+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/vibheksoni/unbuned)](https://github.com/vibheksoni/unbuned/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20PE%20%7C%20macOS%20Mach--O%20%7C%20Linux%20ELF-lightgrey.svg)](https://github.com/vibheksoni/unbuned)
@@ -16,7 +16,7 @@ The easiest Bun decompiler-style JavaScript extractor for reverse engineering, m
 [![Stars](https://img.shields.io/github/stars/vibheksoni/unbuned?style=social)](https://github.com/vibheksoni/unbuned/stargazers)
 [![Forks](https://img.shields.io/github/forks/vibheksoni/unbuned?style=social)](https://github.com/vibheksoni/unbuned/forks)
 
-[Why It Exists](#why-it-exists) | [Quick Start](#quick-start) | [Features](#features) | [AOT Executables](#aot-executables) | [Real-World Samples](#real-world-samples) | [How It Works](#how-it-works)
+[What It Reverses](#what-it-reverses) | [Why It Exists](#why-it-exists) | [Quick Start](#quick-start) | [Features](#features) | [AOT Executables](#aot-executables) | [Electron Apps](#electron-apps) | [Formatting](#formatting-the-output) | [Real-World Samples](#real-world-samples) | [How It Works](#how-it-works)
 
 </div>
 
@@ -24,17 +24,30 @@ The easiest Bun decompiler-style JavaScript extractor for reverse engineering, m
 
 ## What is unbuned?
 
-**unbuned** is a zero-dependency Python extractor for Bun-compiled executables. It locates the embedded Bun bundle, strips the binary noise around it, and writes clean JavaScript back to disk.
+**unbuned** is a zero-dependency Python reverse-engineering tool for JavaScript applications. One command takes an app as it was shipped and gives back the JavaScript inside it, organized and readable. It handles four kinds of target:
 
-Executables built with `bun build --compile --aot` carry no JavaScript at all: Bun compiles every function to native machine code ahead of time. For those, `unbuned` reads the AOT image, decodes the x86-64 or ARM64 code with its own decoders, and lifts every compiled function back to readable JavaScript, grouped into the source modules it came from. See [AOT Executables](#aot-executables).
+- **Bun executables** (`bun build --compile`): it locates the embedded bundle, strips the binary noise around it, and writes clean JavaScript back to disk, optionally split into modules under the names the binary records.
+- **Bun AOT native images** (`bun build --compile --aot`): these carry no JavaScript at all, only machine code. `unbuned` reads the AOT image, decodes the x86-64 or ARM64 code with its own decoders, and lifts every compiled function back to readable JavaScript, grouped into the source modules it came from. See [AOT Executables](#aot-executables).
+- **Electron apps**: an app folder, the folder of its executable, or an `app.asar` archive. `unbuned` unpacks the archive, splits webpack and rspack bundles into one file per module, and reports the prompts, feature flags and URLs the code holds. See [Electron Apps](#electron-apps).
+- **Minified and obfuscated JavaScript**: wherever it turns up in the targets above, a built-in parser and printer lay it out again, a static deobfuscator undoes packers, encoders and string-array obfuscation without running the code, and a deminifier rewrites minifier idioms back into plain JavaScript. See [Formatting The Output](#formatting-the-output).
 
-If you want to reverse engineer a Bun CLI, inspect a suspicious Bun-packed binary, recover lost app logic, or study how a production Bun app is bundled, this is the tool.
+If you want to reverse engineer a Bun CLI, inspect a suspicious packed binary, audit an Electron app, recover lost app logic, or study how a production JavaScript app is bundled, this is the tool.
+
+## What It Reverses
+
+| Target                            | What you get                                                        | Command                              |
+| --------------------------------- | ------------------------------------------------------------------- | ------------------------------------ |
+| Bun executable                    | The bundled JavaScript, split into named modules                    | `python unbuned.py app.exe -m`       |
+| Bun AOT executable                | Image tables, and JavaScript lifted from the machine code           | `python unbuned.py app.exe --lift`   |
+| Electron app folder or `app.asar` | A readable tree of every script, one file per module, plus findings | `python unbuned.py "<app folder>"`   |
+| Minified or obfuscated code       | Formatted, deobfuscated and deminified JavaScript                   | `python unbuned.py bundle.js`        |
+| JavaScript inside a Bun executable | The same, applied to the extracted bundle                          | `python unbuned.py app.exe --format` |
 
 ## Why It Exists
 
-I built `unbuned` for the exact moment where a Bun executable lands on disk and you do not want a full reverse-engineering project just to see the application logic. Most of the time, the thing you actually need is the JavaScript bundle, fast, with as little friction as possible.
+I built `unbuned` for the exact moment where an app lands on disk and you do not want a full reverse-engineering project just to see the application logic. Most of the time, the thing you actually need is the JavaScript, fast, with as little friction as possible. Bun executables, Bun AOT images, Electron apps and minified bundles each keep their JavaScript in a different shape, and each used to need its own tooling. This repo puts them behind one command.
 
-That is the whole point of this repo: plain Python, no dependencies, no install ceremony, and output you can immediately grep, diff, beautify, or audit.
+That is the whole point of this repo: plain Python, no dependencies, no install ceremony, and output you can immediately grep, diff, format, or audit.
 
 If this tool saves you time, star the repo. That is what helps it reach more reversers, researchers, and malware analysts.
 
@@ -47,17 +60,19 @@ git clone https://github.com/vibheksoni/unbuned.git
 cd unbuned
 ```
 
-No dependencies required. Just Python 3.6+.
+No dependencies required. Just Python 3.7 or higher. Node.js, npm and Bun are not needed to run `unbuned`.
 
 ---
 
 ## Quick Start
 
+Every target uses the same command. Pass it a Bun executable, a Bun AOT executable, an Electron app folder, an `app.asar` archive, or a JavaScript file:
+
 ```bash
-python unbuned.py <path-to-bun-executable>
+python unbuned.py <path>
 ```
 
-Examples:
+### Bun Executable
 
 ```bash
 python unbuned.py droid.exe
@@ -71,30 +86,76 @@ Output lands here:
 output/<executable-name>/<executable-name>.js
 ```
 
+### Bun AOT Executable
+
+An executable built with `--compile --aot` has no JavaScript to extract, so add `--lift`. Start with `--inspect`, which reads the image tables without writing anything, then lift a small sample before committing to a full run:
+
+```bash
+python unbuned.py app.exe --inspect
+python unbuned.py app.exe --lift --lift-first 0 --lift-count 2000
+python unbuned.py app.exe --lift
+```
+
+The lifted functions land in `output/<executable-name>/functions/`, one file per source module.
+
+### Electron App
+
+Point it at the app folder, the folder that holds its executable, or the `.asar` archive itself:
+
+```bash
+python unbuned.py "<app folder>"
+python unbuned.py "<app folder>/resources/app.asar" -o output/app
+python unbuned.py "<app folder>" --include ".vite/build/*.js"
+```
+
+Each archive is written to `output/<name>/app.asar/`, where `<name>` is the app folder or the archive's file stem. Every script is formatted, the bundles are split into modules, and `findings.md` sits beside them.
+
+### Minified Or Obfuscated JavaScript
+
+Pass a `.js`, `.mjs` or `.cjs` file and it is unpacked, deobfuscated, deminified and printed for reading. Nothing in it is run:
+
+```bash
+python unbuned.py bundle.js
+python unbuned.py packed.js -o output/packed --indent 4
+```
+
+The result is written to `output/<file-stem>/<file-name>`.
+
+### Formatting A Bun Executable
+
+`--format` reformats the JavaScript of a Bun executable: it deobfuscates and deminifies the code, then prints it for reading. Electron scripts are always formatted, and `--indent` and `--wrap-at` apply to them too.
+
+```bash
+python unbuned.py droid.exe --format
+python unbuned.py droid.exe --format --indent 4 --wrap-at 120
+python unbuned.py droid.exe --all --format
+```
+
 ### Options
 
-| Flag | Effect |
-|---|---|
-| `-o`, `--output DIR` | Write to `DIR` instead of `output/<name>` |
-| `--format` | Reformat the extracted JavaScript for reading |
-| `--indent N` | Spaces per indentation level with `--format` (default 2) |
-| `--wrap-at N` | Column at which `--format` wraps long lines (default 100, 0 disables) |
-| `-a`, `--all` | Dump everything: modules, sources, assets, manifests and bytecode |
-| `-m`, `--modules` | Also write one file per compiled module plus `manifest.json` |
-| `--sources` | Also write the original sources recovered from the source maps |
-| `--assets` | Also extract the non-JavaScript files the executable embeds |
-| `--bytecode` | Also dump the bytecode regions that surround the JavaScript |
-| `--inspect` | Report on the executable without writing anything |
-| `--json` | Emit the inspection report as JSON |
-| `--arch CPU` | Pick a slice from a universal Mach-O by CPU type |
-| `--chunk-size N` | Boundary scan granularity (default 1000) |
-| `--threshold F` | Non-text ratio that ends the JavaScript (default 0.3) |
-| `--skip-existing` | Never overwrite an existing output file |
-| `--lift` | Lift the compiled functions of an AOT executable back to JavaScript |
-| `--lift-first N` | First AOT unit to lift (default 0) |
-| `--lift-count N` | Number of AOT units to lift, for a quick sample (default all) |
-| `-j`, `--jobs N` | Worker processes for lifting (default one per CPU) |
-| `-q`, `--quiet` | Suppress progress output |
+| Flag                 | Effect                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `-o`, `--output DIR` | Write to `DIR` instead of `output/<name>`                                                                |
+| `--format`           | Parse, deobfuscate, deminify and reformat the extracted JavaScript for reading                           |
+| `--indent N`         | Spaces per indentation level when formatting (default 2)                                                 |
+| `--wrap-at N`        | Column at which formatting wraps long lines (default 100, 0 disables)                                    |
+| `-a`, `--all`        | Dump everything: modules, sources, assets, manifests and bytecode                                        |
+| `-m`, `--modules`    | Also write one file per compiled module plus `manifest.json`                                             |
+| `--sources`          | Also write the original sources recovered from the source maps                                           |
+| `--assets`           | Also extract the non-JavaScript files the executable embeds                                              |
+| `--bytecode`         | Also dump the bytecode regions that surround the JavaScript                                              |
+| `--inspect`          | Report on the executable without writing anything                                                        |
+| `--json`             | Emit the inspection report as JSON                                                                       |
+| `--arch CPU`         | Pick a slice from a universal Mach-O by CPU type                                                         |
+| `--chunk-size N`     | Boundary scan granularity (default 1000)                                                                 |
+| `--threshold F`      | Non-text ratio that ends the JavaScript (default 0.3)                                                    |
+| `--skip-existing`    | Never overwrite an existing output file                                                                  |
+| `--lift`             | Lift the compiled functions of an AOT executable back to JavaScript                                      |
+| `--lift-first N`     | First AOT unit to lift (default 0)                                                                       |
+| `--lift-count N`     | Number of AOT units to lift, for a quick sample (default all)                                            |
+| `-j`, `--jobs N`     | Worker processes for lifting (default one per CPU), or for formatting Electron scripts (default up to 4) |
+| `--include PATTERN`  | Electron only: write just the archive paths that match a glob or substring; repeatable                   |
+| `-q`, `--quiet`      | Suppress progress output                                                                                 |
 
 ```bash
 python unbuned.py droid.exe --inspect
@@ -123,8 +184,13 @@ On `droid.exe` that is 6,232 files in about four and a half seconds.
 
 ## Features
 
-- Extract JavaScript from Bun-compiled executables with pure Python 3.6+
-- Reformat the recovered JavaScript with a built-in, dependency-free beautifier
+- Extract JavaScript from Bun-compiled executables with pure Python 3.7+
+- Format, deobfuscate and deminify the recovered JavaScript with a built-in,
+  dependency-free parser and printer
+- Read Electron apps: unpack `app.asar` archives, split their webpack and
+  rspack bundles into one formatted file per module, name modules from
+  evidence in their own code, and report the prompts, feature flags and URLs
+  the code holds
 - Parse Windows PE `.bun` sections directly, and the `.bundata` sections of
   AOT builds
 - Parse macOS Mach-O `__BUN,__bun` sections directly, thin or universal, and
@@ -157,8 +223,11 @@ On `droid.exe` that is 6,232 files in about four and a half seconds.
 - macOS thin and universal (FAT) Mach-O Bun executables
 - Linux/ELF Bun executables
 - Other Bun-packed binaries when the bundle can be located through the Bun magic-byte fallback
-- Bun AOT executables (`bun build --compile --aot`, image format 6) on x86-64
-  and ARM64: Windows, macOS, and Linux glibc and musl builds
+- Bun AOT executables (`bun build --compile --aot`, image formats 6 and 8,
+  written by Bun 1.4 and 1.5) on x86-64 and ARM64: Windows, macOS, and Linux
+  glibc and musl builds
+- Electron applications: an app folder, its executable's folder, or an
+  `.asar` archive
 
 ## Splitting Into Modules
 
@@ -254,8 +323,8 @@ compiler recorded and does not pretend to recover more.
 ## Formatting The Output
 
 Bun ships minified code, and minified code is one enormous line per module.
-`--format` runs the bundle through a built-in beautifier so the output is
-readable without installing anything:
+`--format` runs the bundle through a built-in formatter, deobfuscator and
+deminifier so the output reads like source, without installing anything:
 
 ```bash
 python unbuned.py droid.exe --format
@@ -263,76 +332,148 @@ python unbuned.py droid.exe --format --indent 4 --wrap-at 120
 python unbuned.py droid.exe --all --format
 ```
 
-```text
-Extracted: output/droid/droid.js
-Size: 19,799,652 bytes (formatted)
-```
-
 ### Why It Is Built In
 
-Prettier, js-beautify and Babel are Node packages, and they all build a full
-syntax tree before printing anything. That is the wrong shape for a Python tool
-that has to stay free of dependencies, and it is the wrong shape for a
-40 MB bundle. `unbuned` instead ships a single-pass lexer: it scans for the
-constructs that change layout (strings, template literals, comments, regular
-expressions, operators, brackets) and copies everything between them through
-untouched.
+Prettier, js-beautify, Babel and webcrack are Node packages. That is the wrong
+shape for a Python tool that has to stay free of dependencies. `unbuned`
+instead ships its own pipeline in the `jsformat` package, written in plain
+Python:
 
-That design has one hard guarantee, and it is the important one: **the formatter
-only ever adds or removes whitespace.** No token is rewritten, no string is
-re-quoted, no operator is re-ordered. The printed file is the extracted file
-with different whitespace, so the two are identical once whitespace is
-collapsed:
+- a complete ECMAScript parser (classes, private fields, async generators,
+  optional chaining, `using` declarations, regular expressions and template
+  literals told apart from division by the parser itself)
+- a static deobfuscator that never runs the code it reads
+- a deminifier that undoes what minifiers do, with scope checks before every
+  rewrite that could change meaning
+- a printer that lays code out the way Prettier does: groups that break only
+  when they do not fit, hugged last arguments, broken member chains, trailing
+  commas, and parentheses kept only where precedence needs them
 
-```python
-assert "".join(extracted.split()) == "".join(formatted.split())
-```
-
-That guarantee is checked two ways. The test suite pins the cases that used to
-break it: a quote that must not pair across code, a regular expression that
-starts with `=`, a division that must not be scanned for a pattern, and a
-template literal that has to survive a run of minified code in front of it. On
-top of that, a whole 40 MB production bundle is formatted end to end and
-compared, module by module, and every module is then parsed as an ECMAScript
-module by node itself.
-
-Node only honours `node --check` on a `.js` file when that file has no
-`import` or `export` statement in it. A Bun bundle always does, so checking
-one by its path silently succeeds without parsing anything. Pipe the module
-in through standard input with `--input-type=module` to make node parse it
-for real:
-
-```bash
-node --check --input-type=module < module.js
-```
+The guarantee is that the program keeps its meaning. With deminifying turned
+off the printed file parses to exactly the same syntax tree as the input, and
+printing it again changes nothing. That is checked on whole production
+Electron and Bun bundles, about 27 MB of code at a time, and the deminified
+output is run under Node against the original. Code the parser cannot read
+falls back to the older lexical beautifier, which only ever changes
+whitespace, so formatting is never the reason an extraction fails.
 
 ### What It Does
 
-- indents by brace depth, with a cap so unbalanced input cannot inflate the file
-- breaks statements, object and array literals, and `switch` cases
-- pads operators, and keeps unary uses, `++`/`--`, and `?.` glued correctly
-- separates `/` division from `/regex/` literals, including after `if (...)` heads
-  and after any other value, and reads a pattern such as `/=/g` from the source
-  before accepting `/=` as an assignment operator
-- pairs quotes strictly, so a string can never run away through the rest of a
-  module and shift every template literal after it
-- keeps `import`/`export` specifier lists on one line, empty braces inline
-- formats small `${...}` interpolations, and copies large ones verbatim
-- wraps long lines at commas, binary operators, and member accesses
-- resets layout state at each `// @bun` module header, so one unbalanced module
-  cannot push everything after it deeper and deeper
+Deobfuscation, all static:
 
-It preserves the author's own line breaks where they exist and is deliberately
-conservative about the rest. On `droid.exe` the whole 19.8 MB bundle formats
-into 30.7 MB in under ten seconds, and the result is identical to the extracted
-bundle once whitespace is collapsed.
+- Dean Edwards `eval(function(p,a,c,k,e,d)...)` packers are unpacked
+- `eval("...")`, `Function("...")()` and `new Function("...")()` with a
+  constant argument are replaced by the code they would run
+- obfuscator.io string arrays are inlined: the array, its rotation (worked out
+  from the checksum loop), the plain, base64 and RC4 decoders, aliases,
+  wrapper functions and argument tables, and the helpers are removed once
+  nothing uses them
+- JSFuck, AAEncode and JJEncode files are decoded
+- URL-encoded files are decoded
+- constant strings are folded: `"a" + "b"`, `String.fromCharCode(...)`,
+  `atob`, `unescape`, `decodeURIComponent`, and `"..".split("").reverse().join("")`
 
-The trade-offs are honest ones:
+Deminifying:
 
-- it is a lexer, not a parser, so it never renames, reorders, or rewrites
-- a single token longer than the wrap width stays on its own long line
-- interpolation bodies that are huge or deeply nested are copied verbatim
-- a statement with no comma, operator, or bracket cannot be split at all
+- comma sequences become separate statements
+- `a && b()` and `a || b()` become `if` statements, and statement-level
+  ternaries become `if`/`else` chains
+- every `if`, loop and `else` body gets braces, and `else { if }` becomes `else if`
+- `!0`, `!1`, `void 0` and `1/0` become `true`, `false`, `undefined` and
+  `Infinity`, only where those names are not rebound
+- `typeof x > "u"` becomes `typeof x === "undefined"`, and `"a" === x` becomes `x === "a"`
+- `a["b"]` becomes `a.b`, `var a = 1, b = 2` becomes two declarations, and
+  `for (; x;)` becomes `while (x)`
+- `!function () {}()` loses its `!`, and `return a(), b` becomes two statements
+- webpack module wrappers get `module`, `exports` and `require` as parameter
+  names, renamed through every scope that does not shadow them
+
+Layout:
+
+- strings are decoded and re-quoted with the quote that needs fewer escapes,
+  while invisible and unpaired characters stay escaped
+- numbers are normalised: `1e3` is `1000`, `.5` is `0.5`, `0XFF` is `0xff`
+- comments are kept where they were, and JSDoc blocks are re-aligned
+- blank lines separate functions, classes, directives and imports
+
+The pass is fast enough for whole bundles: a 5.4 MB minified bundle comes out
+formatted in under 30 seconds, and the Electron splitter formats modules on
+several worker processes at once.
+
+## Electron Apps
+
+Point `unbuned` at an Electron app folder, the folder of its executable, or an
+`.asar` archive:
+
+```bash
+python unbuned.py "C:/Program Files/SomeApp"
+python unbuned.py SomeApp/resources/app.asar -o output/someapp
+python unbuned.py SomeApp/resources/app.asar --include ".vite/build/*.js"
+python unbuned.py "C:/Program Files/SomeApp" -j 2
+```
+
+The archives are found under the folder itself, `resources`,
+`app/resources` or `Contents/Resources`. For each one `unbuned`:
+
+- reads the asar archive in pure Python, including files kept in
+  `app.asar.unpacked`, and refuses any path that would leave the output folder
+- writes every file out; scripts are formatted, everything else is copied
+  byte for byte
+- splits webpack and rspack bundles (node chunks, web chunks, ES module
+  chunks and runtimes) into one file per module, with the module's wrapper
+  parameters renamed to `module`, `exports` and `require`
+- leaves the rest of the bundle in `_chunk.js`, with a placeholder pointing
+  at the file that now holds each module, and records every module's id,
+  file, line and naming evidence in `modules.json`
+- writes `findings.md` and `findings.json` for the archive
+
+```text
+app.asar/
+  .vite/build/main/
+    _chunk.js
+    modules.json
+    modules/config-loader-2370.js
+    modules/composer/attach-Kq9x.js
+    modules/unnamed/5517.js
+    vendor/lodash/8126.js
+  findings.md
+  findings.json
+```
+
+Scripts are formatted on worker processes. `-j N` sets how many (default up to
+4, based on the CPU count), and `--include` limits which archive paths are
+written, so a large app can be sampled without writing all of it.
+
+### Module Names
+
+A production bundle keeps no file names, so a module is only named when its
+own code says something, and the evidence is written at the top of its file.
+In order of trust:
+
+1. a licence banner, or a fingerprint string unique to a known library, which
+   files the module under `vendor/<package>/`
+2. a class or error name the module sets, a logger or IPC channel name, or
+   exported names long enough to have survived minification
+3. the ids of its translated messages, which also group modules into a
+   feature folder such as `modules/composer/`
+4. a readable key-like string that no other module of the bundle uses
+
+A module with no evidence keeps its id, under `modules/unnamed/`. A name is
+never invented.
+
+### Findings
+
+`findings.md` lists, with the file and line of each one in the formatted
+output:
+
+- prompts: string and template literals that read as instructions to a model
+- feature flags: the literal names passed to `checkGate`, `getFeatureGate`,
+  `getExperiment`, `getLayer`, `getDynamicConfig`, `useGate` and similar
+  calls
+- URLs: every absolute `http`, `https`, `ws` and `wss` address, grouped by host
+
+`findings.json` holds the same report with the full text of every prompt and
+up to 20 locations for every flag and URL.
 
 ## Bytecode-Compiled Binaries
 
@@ -412,13 +553,13 @@ A plain run writes the image's tables to `output/<name>/`: `image.json`,
 `--lift` turns the machine code back into JavaScript:
 
 ```bash
-python unbuned.py claude.exe --lift                                   # everything, one worker per CPU
-python unbuned.py claude.exe --lift -j 4                              # fewer workers, less memory
-python unbuned.py claude.exe --lift --lift-first 0 --lift-count 2000  # quick sample
+python unbuned.py app.exe --lift                                   # everything, one worker per CPU
+python unbuned.py app.exe --lift -j 4                              # fewer workers, less memory
+python unbuned.py app.exe --lift --lift-first 0 --lift-count 2000  # quick sample
 ```
 
 ```text
-Lifted 326579 units in 564.1s, 0 failed: output/claude/functions
+Lifted <units> units in <seconds>s, <failures> failed: output/<name>/functions
 ```
 
 The output is grouped by source module:
@@ -435,7 +576,7 @@ Modules keep the paths the bundler recorded, such as
 `modules/src/entrypoints/cli.js`; bundler chunks keep their hashed names,
 such as `modules/chunk-pq6ypxep.js`.
 
-### What the lifter recovers
+### What The Lifter Recovers
 
 - **Control flow:** `if`/`else`, loops with `break` and `continue`, early
   returns, ternaries, and `&&` / `||` chains instead of jumps
@@ -451,7 +592,7 @@ such as `modules/chunk-pq6ypxep.js`.
 - **Modules:** each function is placed in the source module it came from,
   using the module records in the image
 
-### How lifting works
+### How Lifting Works
 
 1. **Find the image** inside the PE, ELF or Mach-O container and detect the
    CPU architecture.
@@ -472,17 +613,18 @@ such as `modules/chunk-pq6ypxep.js`.
 
 Functions are lifted in parallel worker processes.
 
-### Speed and memory
+### Speed And Memory
 
-A full lift is not instant. Claude Code has about 326,000 compiled functions,
-and a full lift takes about 10 minutes on a 16-thread desktop CPU. Speed is
-improving with each release. Each worker process holds its own copy of the
-image tables, roughly 600 MB, so `-j` trades speed for memory: `-j 4` needs
-a few GB, while the default of one worker per CPU is fastest. The first run
+A full lift is not instant. A program with 326,579 compiled functions takes
+under 8 minutes on an 8-core, 16-thread desktop at `-j 16`, about a minute
+and a half of it spent analyzing the shared stubs. Each worker process holds
+its own copy of the image tables, roughly 600 MB, so `-j` trades speed for
+memory: `-j 4` needs a few GB, while the default of one worker per CPU is
+fastest. The first run
 on an image also builds `stubs.cache`; later runs into the same output
 directory reuse it.
 
-### Reading the output
+### Reading The Output
 
 The result is a reading aid, not source you can run:
 
@@ -498,10 +640,10 @@ The result is a reading aid, not source you can run:
 - Fields whose name the image does not record are written by offset, such as
   `object._18`
 
-### AOT limits
+### AOT Limits
 
-- Image format 6 is supported. Newer formats (Bun 1.5 writes format 8) are not
-  read yet
+- Image formats 6 and 8 are supported. Format 8 has been checked on x86-64
+  builds only, since Bun cannot cross-compile AOT images
 - Obfuscated builds leave out most function names and all source positions,
   so most functions keep a numbered name
 - Some jumps remain as `goto` comments, mostly in a few very large functions
@@ -596,14 +738,14 @@ The record is not the JSON source map the bundler produced. Bun walks that
 JSON once while compiling and writes a compact table instead, laid out by
 `serialize_json_source_map_for_standalone` in `StandaloneModuleGraph.rs`:
 
-| Offset | Contents |
-|---|---|
-| `0` | `u32` source count |
-| `4` | `u32` length of the raw VLQ mapping |
-| `8` | one `{offset, length}` pointer per source path |
-| then | one `{offset, length}` pointer per source text |
-| then | the VLQ mapping blob |
-| then | every path, then every source text Zstandard compressed |
+| Offset | Contents                                                |
+| ------ | ------------------------------------------------------- |
+| `0`    | `u32` source count                                      |
+| `4`    | `u32` length of the raw VLQ mapping                     |
+| `8`    | one `{offset, length}` pointer per source path          |
+| then   | one `{offset, length}` pointer per source text          |
+| then   | the VLQ mapping blob                                    |
+| then   | every path, then every source text Zstandard compressed |
 
 Every offset is absolute within the record, which gives a usable anchor: the
 first path must begin exactly where the pointers and the VLQ blob end. A
@@ -876,9 +1018,14 @@ Reverse-engineering tools live or die on credibility. Testing against Droid, Sla
 
 When extraction succeeds, you get:
 
-- a clean `.js` file on disk
-- UTF-8 text without the surrounding binary junk
-- output that is ready for grep, static analysis, beautification, or manual review
+- for a Bun executable, a clean `.js` file on disk: UTF-8 text without the
+  surrounding binary junk, plus one file per module with `-m`
+- for a Bun AOT executable, the image tables and one `.js` file per source
+  module under `functions/`, with `functions.json` describing every unit
+- for an Electron app, a readable tree of the app's files: one formatted file
+  per bundle module, `modules.json` with the naming evidence, and
+  `findings.md` and `findings.json` listing prompts, feature flags and URLs
+- output that is ready for grep, static analysis, diffing, or manual review
 
 That makes `unbuned` useful for both fast triage and deeper reversing sessions.
 
@@ -888,9 +1035,13 @@ If you want to judge the extractor on something you know, compile a small app wi
 
 ## How It Works
 
-`unbuned` uses a multi-stage extraction process for regular Bun executables
-(AOT executables go through the lifter instead; see
-[How lifting works](#how-lifting-works)):
+`unbuned` picks a pipeline from the input: a Bun executable, a Bun AOT
+executable, or an Electron app. Each one is described below, and minified
+code gets the same formatter wherever it turns up.
+
+### Bun Executables
+
+Regular Bun executables go through a multi-stage extraction:
 
 1. **Format Detection:** detect the executable container and choose the best extraction path.
 2. **Section Discovery:** locate `.bun` in PE and ELF files, or `__BUN,__bun` in Mach-O files (`.bundata` and `__BUN,__bun_data` in AOT builds).
@@ -902,6 +1053,40 @@ If you want to judge the extractor on something you know, compile a small app wi
 8. **Boundary Refinement:** use markers like `//# debugId=`, `//# sourceMappingURL=`, and `})();` to stop cleanly.
 9. **Tail Trimming:** place the exact end of the last module and drop trailing bytecode.
 10. **Extraction:** write the recovered JavaScript as raw bytes to `output/<name>/<name>.js`.
+
+### AOT Images
+
+An AOT executable has no bundle to walk. `unbuned` finds the `BUNAOT01` image
+inside the container, reads its tables, decodes the machine code with its own
+x86-64 and ARM64 decoders, and lifts each function. The steps are listed in
+[How Lifting Works](#how-lifting-works).
+
+### Electron Archives
+
+1. **Locate:** find the `.asar` archives under the folder, in `resources`,
+   in `app/resources` or in `Contents/Resources`.
+2. **Read:** parse each archive in pure Python, including the files in
+   `app.asar.unpacked`, and refuse any path that would leave the output folder.
+3. **Format:** parse and reprint every script on worker processes, and copy
+   everything else byte for byte.
+4. **Split:** separate webpack and rspack bundles into one file per module,
+   renaming each wrapper's parameters to `module`, `exports` and `require`.
+5. **Name:** name a module only from evidence in its own code.
+6. **Report:** write `modules.json`, `findings.md` and `findings.json`.
+
+### Formatting And Deobfuscation
+
+1. **Unpack:** undo packers and encoders statically: Dean Edwards packers,
+   obfuscator.io string arrays, JSFuck, AAEncode, JJEncode and URL-encoded
+   files.
+2. **Parse:** a complete ECMAScript parser builds the syntax tree, with scope
+   analysis for every rewrite that could change meaning.
+3. **Deminify:** rewrite minifier idioms back into plain JavaScript, and fold
+   constant strings.
+4. **Print:** a Prettier-style printer lays the tree out, breaking groups only
+   when they do not fit.
+5. **Fall back:** code the parser cannot read goes through the older lexical
+   beautifier, which only changes whitespace.
 
 ### UTF-16 Bundles
 
@@ -980,19 +1165,20 @@ control characters, the boundary can land a few bytes early.
 
 ## Use Cases
 
-- **Reverse Engineering:** understand how a Bun application works without building a full decompiler first
-- **Security Research:** inspect shipped Bun executables for risky logic, secrets, or attack surface
-- **Malware Analysis:** peel back Bun-packed droppers, loaders, or suspicious tooling
-- **Code Recovery:** recover source when the original project is gone but the executable survives
-- **Learning:** study how real Bun apps package code, dependencies, and runtime behavior
+- **Reverse Engineering:** understand how a Bun or Electron application works without building a full decompiler first
+- **Security Research:** inspect shipped Bun and Electron apps for risky logic, hard-coded secrets, network endpoints, or attack surface
+- **Malware Analysis:** peel back Bun-packed droppers, loaders, or suspicious tooling, and read the scripts of a trojanised Electron app
+- **Code Recovery:** recover source when the original project is gone but the executable or app folder survives, including Bun AOT builds that ship only machine code
+- **Deobfuscation:** turn a packed or minified bundle into code you can read, statically and without running it
+- **Learning:** study how real apps package code, dependencies, and runtime behavior
 - **CTF / Challenge Work:** speed up bundle extraction during time-boxed reversing tasks
 
 ---
 
 ## Requirements
 
-- Python 3.6 or higher
-- No external dependencies
+- Python 3.7 or higher
+- No external dependencies, and no Node.js, npm or Bun to run it
 - Optional: `zstandard`, to unpack the Zstandard-compressed files some bundles
   embed; without it those files are kept compressed
 - For the test suite only: `pytest`, and `capstone` to cross-check the
@@ -1017,15 +1203,19 @@ control characters, the boundary can land a few bytes early.
   JavaScript-level string tracking, so `unbuned` does not guess: on builds like
   the Amp CLI, cross-check `--modules` against the module graph, which is
   authoritative
-- `--format` reformats layout only; it never renames, reorders, or rewrites code
-- Very long single tokens, and huge or deeply nested template interpolations,
-  stay on one line
+- `--format` rewrites minified idioms into plain JavaScript, but it does not
+  invent names: minified local names stay as they are, apart from the webpack
+  module wrapper parameters
+- Deobfuscation is static. A decoder is only undone when its result can be
+  worked out without running code, so custom or self-defending obfuscation,
+  control-flow flattening and dead-code injection are left in place
+- Electron module names come only from evidence in the code. Most modules of a
+  production bundle carry none and keep their numeric id
 - JSC bytecode is dumped raw, not decompiled
 - Lifting a Bun AOT executable back to JavaScript (`--lift`) takes time on
-  large programs: a full lift of Claude Code, about 326,000 compiled
-  functions, can take 10 minutes or more. Speed is improving with each
-  release; use `--lift-count` for a quick sample and `-j` to choose the
-  number of worker processes. See [AOT limits](#aot-limits) for the rest
+  large programs: a full lift of a program with 326,579 compiled functions
+  takes under 8 minutes on an 8-core, 16-thread desktop. Use `--lift-count`
+  for a quick sample and `-j` to choose the number of worker processes. See [AOT Limits](#aot-limits) for the rest
 - The end of the JavaScript region is found statistically and then snapped to
   a code-unit boundary, so it can still land a few bytes early when a bundle
   ends on a run of control characters
@@ -1079,14 +1269,16 @@ The AOT reader and lifter are written from scratch, but these projects and paper
 - [angr](https://github.com/angr/angr) and the SAILR paper ("Ahoy SAILR! There is No Need to DREAM of C", USENIX Security 2024) - goto removal by duplicating shared code
 - "No More Gotos" (Yakdan et al., NDSS 2015) - condition-based structuring
 - [Ghidra](https://github.com/NationalSecurityAgency/ghidra) and [RetDec](https://github.com/avast/retdec) - variable merging and readable naming
-- [wakaru](https://github.com/pionxzh/wakaru) and [webcrack](https://github.com/j4k0xb/webcrack) - rule-based renaming of JavaScript
+- [wakaru](https://github.com/pionxzh/wakaru) and [webcrack](https://github.com/j4k0xb/webcrack) - rule-based renaming and deminifying of JavaScript
+- [de4js](https://github.com/lelinhtinh/de4js) - the set of packers and encoders worth undoing; `unbuned` decodes them statically instead of running them
+- [Prettier](https://github.com/prettier/prettier) - the layout the formatter follows
 - [capstone](https://github.com/capstone-engine/capstone) - used by the test suite to check our x86-64 and ARM64 decoders
 
 ---
 
 <div align="center">
 
-**Built for people who would rather read the Bun app than speculate about it**
+**Built for people who would rather read the app than speculate about it**
 
 [Star this repo](https://github.com/vibheksoni/unbuned) if you find it useful.
 
@@ -1104,7 +1296,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 [vibheksoni](https://github.com/vibheksoni)
 
-If this repo helps you crack open a Bun executable faster, that is exactly what it was built for.
+If this repo helps you crack open a Bun executable, an Electron app or a minified bundle faster, that is exactly what it was built for.
 
 Currently open to work. If you're looking for someone with security research, reverse engineering, malware analysis, or full-stack development experience, hit me up.
 

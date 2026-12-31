@@ -1,0 +1,27 @@
+---
+import { lift } from '../data/lift';
+import CodePanel from './CodePanel.astro';
+---
+
+<div class="exhibit" id="lift">
+  <div class="exhibit-head">
+    <p class="exhibit-num">02</p>
+    <div>
+      <h3>{lift.title}</h3>
+      <p class="lede">{lift.lede}</p>
+    </div>
+  </div>
+  <div class="split">
+    <div class="stack">
+      <CodePanel title="command" lang="sh" code={lift.command} />
+      <CodePanel title="output tree" lang="tree" code={lift.tree} />
+      <ul class="notes">
+        {lift.notes.map((note) => <li>{note}</li>)}
+      </ul>
+    </div>
+    <div class="stack">
+      <CodePanel title="unlock.js, as lifted" lang="js" code={lift.code} />
+      <p class="caption">{lift.caption}</p>
+    </div>
+  </div>
+</div>

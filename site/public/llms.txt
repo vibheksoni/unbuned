@@ -1,44 +1,51 @@
 # unbuned
 
-> unbuned is a zero-dependency Python tool that extracts the JavaScript bundle from executables compiled with Bun. Give it a Windows, macOS or Linux binary and it writes the JavaScript to a file you can open and search. It is a single Python file with no third-party packages, licensed MIT, and it is built for reverse engineering, security research, malware analysis and code recovery.
+> unbuned is one zero-dependency Python tool for reversing JavaScript apps. Point it at a Bun executable (Windows PE, macOS Mach-O or Linux ELF), a Bun AOT build (bun build --compile --aot, x86-64 or ARM64), or an Electron app folder or app.asar archive, and it writes readable, named JavaScript. It also formats, deobfuscates and deminifies JavaScript with a built-in static parser that never runs the code it reads. It uses only the Python standard library, is licensed MIT, and is built for reverse engineering, security research, malware analysis and code recovery.
 
 Repository: https://github.com/vibheksoni/unbuned
-Latest release: https://github.com/vibheksoni/unbuned/releases/tag/v1.1.0
+Latest tagged release: https://github.com/vibheksoni/unbuned/releases/tag/v1.1.0 (the AOT lifter, Electron support and the deobfuscating formatter are on master and are not in this tag)
 Full documentation: https://github.com/vibheksoni/unbuned/blob/master/README.md
 Plain-text version of this page: https://vibheksoni.com/unbuned/llms-full.txt
 
 ## Use it
 
-- [Quick start](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): clone the repo and run `python unbuned.py <path-to-bun-executable>`. No install step, Python 3.6 or newer.
-- [Inspect without writing](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `python unbuned.py droid.exe --inspect`, and `--json` for the same report as JSON.
-- [Everything at once](https://github.com/vibheksoni/unbuned/blob/master/README.md#everything-in-one-dump): `python unbuned.py droid.exe --all` writes modules, sources, assets, manifests and bytecode.
-- [Output location](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `output/<executable-name>/<executable-name>.js`.
+- [Quick start](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): clone the repo and run `python unbuned.py <path>`. No install step, Python 3.7 or newer.
+- [Inspect without writing](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `python unbuned.py app.exe --inspect`, and `--json` for the same report as JSON.
+- [Everything at once](https://github.com/vibheksoni/unbuned/blob/master/README.md#everything-in-one-dump): `python unbuned.py app.exe --all` writes modules, sources, assets, manifests and bytecode.
+- [Output location](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `output/<name>/<name>.js` for Bun executables.
 
-## What it recovers
+## What it reverses
+
+- [Bun executables](https://github.com/vibheksoni/unbuned/blob/master/README.md#supported-targets): extracts the JavaScript bundle, splits it into modules with the real paths Bun recorded, recovers original sources from source maps and names embedded assets from the module graph.
+- [Bun AOT builds](https://github.com/vibheksoni/unbuned/blob/master/README.md#aot-executables): reads the BUNAOT01 image (formats 6 and 8, Bun 1.4 and 1.5) and lifts x86-64 and ARM64 machine code back to JavaScript with `--lift`, one file per source module. A program with 326,579 compiled functions lifts with 0 failures; a full lift takes minutes.
+- [Electron apps](https://github.com/vibheksoni/unbuned/blob/master/README.md#electron-apps): reads app.asar in pure Python (including app.asar.unpacked), splits webpack and rspack bundles into one file per module, names modules only from evidence in their own code, and writes findings.md and findings.json listing prompts, feature flags and URLs with file and line.
+- [Obfuscated and minified JavaScript](https://github.com/vibheksoni/unbuned/blob/master/README.md#formatting-the-output): the `--format` flag unpacks packers, eval payloads, obfuscator.io string arrays, JSFuck, AAEncode and JJEncode statically, and deminifies the result. The jsformat package is a full ECMAScript parser and printer.
+
+## Bun details
 
 - [Splitting the bundle into modules](https://github.com/vibheksoni/unbuned/blob/master/README.md#splitting-into-modules): one file per compiled module plus a JSON manifest of offsets, sizes and flags.
 - [Real file names](https://github.com/vibheksoni/unbuned/blob/master/README.md#real-file-names): names come from Bun's StandaloneModuleGraph, so files are not guessed from content.
 - [Embedded assets](https://github.com/vibheksoni/unbuned/blob/master/README.md#embedded-assets): every non-JavaScript file the binary embeds, compressed or not, named from the graph.
-- [Original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#real-world-samples): pre-bundle source recovered from embedded source maps, when the build shipped them.
-- [Bytecode-compiled binaries](https://github.com/vibheksoni/unbuned/blob/master/README.md#bytecode-compiled-binaries): detects and reports when a binary runs JavaScriptCore bytecode instead of source.
-- [Formatting the output](https://github.com/vibheksoni/unbuned/blob/master/README.md#formatting-the-output): a dependency-free beautifier that changes layout only, never code.
+- [Original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#original-sources): pre-bundle source recovered from embedded source maps, when the build shipped them.
+- [Bytecode-compiled binaries](https://github.com/vibheksoni/unbuned/blob/master/README.md#bytecode-compiled-binaries): detects and dumps the JavaScriptCore bytecode a binary runs instead of its source.
 
 ## Supported targets
 
-- [Supported targets](https://github.com/vibheksoni/unbuned/blob/master/README.md#supported-targets): Windows PE, macOS thin and universal Mach-O, and Linux ELF binaries, 32-bit or 64-bit, either endianness. Other Bun-packed binaries are handled by scanning for Bun markers.
+- [Supported targets](https://github.com/vibheksoni/unbuned/blob/master/README.md#supported-targets): Windows PE, macOS thin and universal Mach-O, and Linux ELF Bun executables; Bun AOT builds on x86-64 and ARM64 for Windows, macOS and Linux (glibc and musl); Electron app folders and .asar archives. Other Bun-packed binaries are handled by scanning for Bun markers.
 
 ## Tested on
 
 The extractions are not committed, since they are other people's code. Each one can be reproduced with one command.
 
-- [Factory Droid, 19.8 MB, 623 modules, 4,914 original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe)
-- [Freebuff, 7.4 MB, 1,241 original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090)
-- [Slate, 22.4 MB, proprietary, no public source](https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary)
-- [Cline CLI, 18.4 MB, 212 modules](https://github.com/vibheksoni/unbuned/blob/master/README.md#5-cline-cli-clineexe-3068)
+- [Factory Droid, 275 MB, 623 modules, 4,914 original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe)
+- [Freebuff, 142 MB, 1 minified module, 1,241 original sources](https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090)
+- [Slate, 22.4 MB of JavaScript, proprietary, no public source](https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary)
+- [Amp CLI, 103.9 MB, UTF-16 bundle decoded to UTF-8](https://github.com/vibheksoni/unbuned/blob/master/README.md#4-amp-cli-ampexe-001790956876)
+- [Cline CLI, 111.9 MB, 212 modules that rebuild byte for byte](https://github.com/vibheksoni/unbuned/blob/master/README.md#5-cline-cli-clineexe-3068)
 
 ## Limits and ethics
 
-- [Limitations](https://github.com/vibheksoni/unbuned/blob/master/README.md#limitations): bundled JavaScript and assets only, names stay as the bundler wrote them, original sources need source maps, and the final partial line of the last module can be trimmed.
+- [Limitations](https://github.com/vibheksoni/unbuned/blob/master/README.md#limitations): Bun AOT images in formats 6 and 8 only, format 8 checked on x86-64 builds only; lifted code is a reading aid, not source you can run; lifting takes minutes on large programs; deobfuscation is static; names stay as Bun wrote them; original sources need source maps; Electron module names need evidence in the code; bytecode is dumped, not decompiled.
 - [Ethical use](https://github.com/vibheksoni/unbuned/blob/master/README.md#ethical-use): for legitimate reverse engineering, malware analysis, security research, learning and recovery. Respect the licence of the software being analysed and the law where you are.
 
 ## Related work by the author
