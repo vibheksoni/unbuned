@@ -1231,7 +1231,7 @@ class BundledFormatterTests(unittest.TestCase):
         result = formatter(source)
 
         self.assertEqual(result.count(b"\x00"), 2)
-        self.assertTrue(result.endswith(b"var c = 3\n"))
+        self.assertTrue(result.endswith(b"var c = 3;\n"))
 
     def test_a_shebang_leads_its_module_through_the_formatter(self):
         formatter = unbuned.build_formatter()

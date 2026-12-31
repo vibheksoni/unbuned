@@ -24,14 +24,20 @@ Design notes
 
 import argparse
 import collections
+import functools
 import json
 import mmap
+import os
 import re
 import struct
 import sys
+import threading
+import time
 from pathlib import Path
 
 import bunaot
+import electron
+import jsformat
 from bunaot.architecture import ARM64, X86_64, detect_architecture
 from bunaot.lift.program import lift_program
 
@@ -2535,6 +2541,36 @@ def _template_parts(source, start):
     return parts, length
 
 
+ELECTRON_JOBS = 4
+SCRIPT_SUFFIXES = ('.js', '.mjs', '.cjs')
+SURROGATE_ESCAPE = re.compile('[\udc80-\udcff]')
+
+
+def format_source(source, indent='  ', wrap_at=100, parameter_names=None):
+    """
+    Format JavaScript with the parser-based formatter, falling back to the lexical one.
+
+    The parser-based formatter undoes minification and lays code out the way
+    Prettier does. Source it cannot parse, or that holds bytes that are not
+    UTF-8, goes through `beautify_js`, which only changes whitespace.
+
+    Args:
+        source (str): JavaScript source text.
+        indent (str): One level of indentation.
+        wrap_at (int): Column at which long lines are wrapped, 0 disables wrapping.
+        parameter_names (list|None): Candidate names for the parameters of a single wrapper function.
+
+    Returns:
+        str: The formatted source.
+    """
+    if not SURROGATE_ESCAPE.search(source):
+        try:
+            return jsformat.format_js(source, indent=indent, width=wrap_at, parameter_names=parameter_names)
+        except (jsformat.ParseError, RecursionError):
+            pass
+    return beautify_js(source, indent=indent, wrap_at=wrap_at)
+
+
 def beautify_js(source, indent='  ', break_commas=True, wrap_at=100,
                 keep_blank_lines=True, nested=0):
     """
@@ -3007,7 +3043,7 @@ def build_formatter(indent='  ', wrap_at=0):
     """
     def beautify(chunk):
         """
-        Re-indent one run of module source, keeping any shebang intact.
+        Re-indent one run of module source, keeping any shebang and its final line break intact.
 
         A shebang is an interpreter line rather than a comment, and spacing it
         out the way a comment gets spaced turns a working line into one the
@@ -3026,7 +3062,9 @@ def build_formatter(indent='  ', wrap_at=0):
                 prefix = chunk[:cut + 1]
                 chunk = chunk[cut + 1:]
         text = chunk.decode('utf-8', 'surrogateescape')
-        formatted = beautify_js(text, indent=indent, wrap_at=wrap_at)
+        formatted = format_source(text, indent=indent, wrap_at=wrap_at)
+        if text.endswith('\n') and not formatted.endswith('\n'):
+            formatted += '\n'
         return prefix + formatted.encode('utf-8', 'surrogateescape')
 
     def is_code(chunk):
@@ -3734,25 +3772,60 @@ def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=
 
         if output_dir is None:
             output_dir = Path('output') / exe_path.stem
-        written = bunaot.write_image_report(image, output_dir, location, section)
-        if not quiet:
-            print("Extracted AOT image tables: {}".format(Path(output_dir)))
-            print(bunaot.describe_image(image, location, section, len(data)))
-            print("Wrote: {} files".format(len(written)))
         architecture = detect_architecture(data, cputype)
         format_version = image.format_version
         supported = image.is_supported_version
+        if not (lift and supported):
+            write_aot_report(image, output_dir, location, section, len(data), quiet)
+            if lift:
+                print("Error: Cannot lift AOT image format {}; --lift supports formats {} only. "
+                      "The image tables were still written to {}.".format(
+                          format_version, ', '.join(str(version) for version in sorted(bunaot.SUPPORTED_FORMAT_VERSIONS)),
+                          Path(output_dir)))
+                return False
+            return True
+        outcome = {}
+
+        def report():
+            """
+            Write the image tables while the workers lift, keeping any error for later.
+            """
+            try:
+                write_aot_report(image, output_dir, location, section, len(data), quiet)
+            except Exception as error:
+                outcome['error'] = error
+
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
+        writer = threading.Thread(target=report)
+        writer.start()
+        try:
+            lifted = lift_aot_image(exe_path, location.offset, output_dir, architecture, lift_first, lift_count, jobs, quiet)
+        finally:
+            writer.join()
+        if 'error' in outcome:
+            raise outcome['error']
+        return lifted
     finally:
         close()
-    if not lift:
-        return True
-    if not supported:
-        print("Error: Cannot lift AOT image format {}; --lift supports format {} only. "
-              "The image tables were still written to {}.".format(
-                  format_version, ', '.join(str(version) for version in sorted(bunaot.SUPPORTED_FORMAT_VERSIONS)),
-                  Path(output_dir)))
-        return False
-    return lift_aot_image(exe_path, location.offset, output_dir, architecture, lift_first, lift_count, jobs, quiet)
+
+
+def write_aot_report(image, output_dir, location, section, size, quiet):
+    """
+    Write the tables of an AOT image and describe it.
+
+    Args:
+        image (Image): The image.
+        output_dir (Path): Destination folder.
+        location (ImageLocation): Where the image was found.
+        section (object): The container section that holds it.
+        size (int): Size of the executable in bytes.
+        quiet (bool): Suppress progress output.
+    """
+    written = bunaot.write_image_report(image, output_dir, location, section)
+    if not quiet:
+        print("Extracted AOT image tables: {}".format(Path(output_dir)))
+        print(bunaot.describe_image(image, location, section, size))
+        print("Wrote: {} files".format(len(written)))
 
 
 def lift_aot_image(exe_path, image_offset, output_dir, architecture, first, count, jobs, quiet):
@@ -3893,7 +3966,7 @@ def build_parser():
         prog='unbuned',
         description='Extract JavaScript from Bun-compiled executables.',
     )
-    parser.add_argument('executable', help='Path to the Bun-compiled executable')
+    parser.add_argument('executable', help='A Bun or Bun AOT executable, an Electron app folder or .asar archive, or a .js file')
     parser.add_argument('-o', '--output', help='Output directory (default: output/<name>)')
     parser.add_argument('-m', '--modules', action='store_true',
                         help='Also write one file per compiled module plus manifest.json')
@@ -3926,9 +3999,123 @@ def build_parser():
                         help='Lift the compiled functions of an AOT image back to JavaScript')
     parser.add_argument('--lift-first', type=int, default=0, help='First AOT unit to lift (default: 0)')
     parser.add_argument('--lift-count', type=int, help='Number of AOT units to lift (default: all)')
-    parser.add_argument('-j', '--jobs', type=int, help='Worker processes for lifting (default: one per CPU)')
+    parser.add_argument('-j', '--jobs', type=int, help='Worker processes for lifting (default: one per CPU) or for formatting Electron scripts (default: up to 4)')
+    parser.add_argument('--include', action='append', metavar='PATTERN',
+                        help='Electron apps: only write archive paths matching this glob or substring (repeatable)')
     parser.add_argument('-q', '--quiet', action='store_true', help='Suppress progress output')
     return parser
+
+
+def is_electron_input(path):
+    """
+    Whether an input names an Electron application rather than a Bun executable.
+
+    Args:
+        path (str): The input path.
+
+    Returns:
+        list: The application's asar archives, empty when it is not one.
+    """
+    candidate = Path(path)
+    if candidate.is_file() and candidate.suffix.lower() != '.asar':
+        archives = electron.find_archives(str(candidate))
+        return archives if (candidate.parent / 'resources').is_dir() or candidate.parent.name.lower() == 'resources' else []
+    return electron.find_archives(str(candidate))
+
+
+def is_script_input(path):
+    """
+    Whether an input is a plain JavaScript file to format and deobfuscate.
+
+    Args:
+        path (str): The input path.
+
+    Returns:
+        bool: True for an existing `.js`, `.mjs` or `.cjs` file.
+    """
+    candidate = Path(path)
+    return candidate.is_file() and candidate.suffix.lower() in SCRIPT_SUFFIXES
+
+
+def run_script(path, output_dir=None, indent=2, wrap_at=100, quiet=False):
+    """
+    Format, deobfuscate and deminify one JavaScript file.
+
+    Args:
+        path (str): The script.
+        output_dir (str|None): Destination folder, default `output/<name>`.
+        indent (int): Spaces per indentation level.
+        wrap_at (int): Column at which long lines are wrapped.
+        quiet (bool): Suppress progress output.
+
+    Returns:
+        bool: True when the file was written.
+    """
+    source_path = Path(path)
+    destination_dir = Path(output_dir) if output_dir else Path('output') / source_path.stem
+    try:
+        text = source_path.read_bytes().decode('utf-8', 'surrogateescape')
+    except OSError as error:
+        print("Error: Could not read {}: {}".format(path, error))
+        return False
+    started = time.time()
+    formatted = format_source(text, indent=' ' * indent, wrap_at=wrap_at)
+    if not formatted.endswith('\n'):
+        formatted += '\n'
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / source_path.name
+    if destination.resolve() == source_path.resolve():
+        destination = destination_dir / (source_path.stem + '.readable' + source_path.suffix)
+    destination.write_bytes(formatted.encode('utf-8', 'surrogateescape'))
+    if not quiet:
+        print("Formatted {} into {} ({:,} to {:,} bytes in {:.1f}s)".format(
+            path, destination, len(text), len(formatted), time.time() - started))
+    return True
+
+
+def run_electron(path, archives, output_dir=None, include=None, indent=2, wrap_at=100, quiet=False, jobs=None):
+    """
+    Write the readable tree of an Electron application, with a findings report per archive.
+
+    Args:
+        path (str): The input path.
+        archives (list): The application's asar archives.
+        output_dir (str|None): Destination, default `output/<name>`.
+        include (list|None): Glob patterns or substrings of archive paths to write.
+        indent (int): Spaces per indentation level.
+        wrap_at (int): Column at which long lines are wrapped, 0 disables wrapping.
+        quiet (bool): Suppress progress output.
+        jobs (int|None): Worker processes that format scripts, default half the CPUs up to 4.
+
+    Returns:
+        bool: True when every archive was read.
+    """
+    candidate = Path(path)
+    if output_dir is None:
+        output_dir = Path('output') / (candidate.stem if candidate.is_file() else candidate.name)
+    if jobs is None:
+        jobs = max(1, min(ELECTRON_JOBS, (os.cpu_count() or 2) // 2))
+    beautify = functools.partial(format_source, indent=' ' * indent, wrap_at=wrap_at)
+    report = None if quiet else print
+    ok = True
+    for archive in archives:
+        try:
+            counts = electron.extract_archive(archive, str(output_dir), beautify, include, report, jobs)
+        except electron.ArchiveError as error:
+            print("Error: Could not read {}: {}".format(archive, error))
+            ok = False
+            continue
+        if not quiet:
+            print("Wrote {}: {} files, {} bundles split into {} modules, {} copied, {} skipped, {} failed".format(
+                Path(output_dir) / Path(archive).name, counts['files'], counts['bundles'], counts['modules'],
+                counts['copied'], counts['skipped'], counts['failed']))
+        root = Path(output_dir) / Path(archive).name
+        if root.is_dir():
+            findings = electron.write_findings(str(root))
+            if not quiet:
+                print("Findings in {}: {} prompts, {} feature flags, {} URLs".format(
+                    root / 'findings.md', len(findings['prompts']), len(findings['flags']), len(findings['urls'])))
+    return ok
 
 
 def main(argv=None):
@@ -3943,6 +4130,15 @@ def main(argv=None):
     """
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if is_script_input(args.executable):
+        return 0 if run_script(args.executable, args.output, args.indent, args.wrap_at, args.quiet) else 1
+
+    archives = is_electron_input(args.executable)
+    if archives:
+        ok = run_electron(args.executable, archives, args.output, args.include, args.indent, args.wrap_at, args.quiet,
+                          args.jobs)
+        return 0 if ok else 1
 
     if args.inspect:
         aot_result = run_aot_image(args.executable, cputype=args.arch, inspect=True, as_json=args.json)
