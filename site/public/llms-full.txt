@@ -12,26 +12,26 @@ One tool, four kinds of JavaScript app. unbuned is a single, dependency-free Pyt
 Facts: 0 third-party packages. Python 3.7+. 4 kinds of app: Bun executables, Bun AOT builds, Electron apps, obfuscated JavaScript. 3 operating systems: Windows, macOS, Linux.
 
 Example:
-    python unbuned.py app.exe
+    unbuned app.exe
 
 ## Four kinds of JavaScript app, one tool
 
 Each kind of app has its own reader. Everything after that, from naming to formatting and reports, is shared.
 
 Bun executables: pulls the JavaScript bundle out of Windows PE, macOS Mach-O and Linux ELF builds. Modules keep the paths Bun recorded, original TypeScript comes back from source maps, and embedded files are named from the module graph.
-    python unbuned.py app.exe --all
+    unbuned app.exe --all
     Produces: bundle, modules, original sources and assets.
 
 Bun AOT builds: apps compiled with bun build --compile --aot ship machine code instead of a bundle. unbuned reads the BUNAOT01 image, decodes x86-64 and ARM64 code with its own decoders, and lifts every function back to JavaScript.
-    python unbuned.py app.exe --lift
+    unbuned app.exe --lift
     Produces: one JavaScript file per source module.
 
 Electron apps: reads app.asar in pure Python, including app.asar.unpacked, and refuses any path that would leave the output folder. Webpack and rspack bundles are split into one formatted file per module, each named only from evidence in its own code.
-    python unbuned.py SomeApp/
+    unbuned SomeApp/
     Produces: modules, modules.json and findings.md.
 
 Obfuscated and minified code: a full ECMAScript parser and Prettier-style printer, written in Python. Packers, eval payloads, obfuscator.io string arrays and JSFuck are unpacked statically, and minified code is deminified back into statements, braces and plain literals.
-    python unbuned.py bundle.js
+    unbuned bundle.js
     Produces: readable JavaScript. The formatter never runs the code it reads.
 
 ## How it works
@@ -54,7 +54,7 @@ The Bun apps were really extracted with these commands. The lift and deobfuscati
 ### Real Bun apps
 
 Factory Droid (droid.exe, 275 MB, 623 modules, 4,914 sources)
-    python unbuned.py droid.exe -o output/droid/full --all --format
+    unbuned droid.exe -o output/droid/full --all --format
     Modules: 623 files in output/droid/full/modules
     Assets: 80 files in output/droid/full/assets [decompressed]
     Asset names from module graph: 80 of 80
@@ -64,7 +64,7 @@ Factory Droid (droid.exe, 275 MB, 623 modules, 4,914 sources)
     https://github.com/vibheksoni/unbuned/blob/master/README.md#1-factory-droid-cli-droidexe
 
 Freebuff (freebuff.exe, 142 MB, 1 module, 1,241 sources)
-    python unbuned.py freebuff.exe -o output/freebuff/full --all --format
+    unbuned freebuff.exe -o output/freebuff/full --all --format
     Modules: 1 files in output/freebuff/full/modules
     Assets: 22 files in output/freebuff/full/assets [decompressed]
     Sources: 1241 files in output/freebuff/full/sources from 1 source maps
@@ -73,7 +73,7 @@ Freebuff (freebuff.exe, 142 MB, 1 module, 1,241 sources)
     https://github.com/vibheksoni/unbuned/blob/master/README.md#2-freebuff-desktop-freebuffexe-0090
 
 Slate (slate.exe, 22.4 MB of JavaScript, 2 modules, 16 files)
-    python unbuned.py slate.exe -o output/slate/full --all --format
+    unbuned slate.exe -o output/slate/full --all --format
     JavaScript: 22.4 MB, formatted
     Modules: 2, both ES modules
     Embedded files: 16, all named from the module graph
@@ -82,7 +82,7 @@ Slate (slate.exe, 22.4 MB of JavaScript, 2 modules, 16 files)
     https://github.com/vibheksoni/unbuned/blob/master/README.md#3-slate-slateexe-proprietary
 
 Amp CLI (amp.exe, 103.9 MB, 2 modules, 1 asset)
-    python unbuned.py amp.exe -o output/amp/full --all --format
+    unbuned amp.exe -o output/amp/full --all --format
     JavaScript: 13.2 MB, formatted, UTF-8
     Modules: 2
     Entry point: B:/~BUN/root/amp-windows-x64.exe
@@ -91,7 +91,7 @@ Amp CLI (amp.exe, 103.9 MB, 2 modules, 1 asset)
     https://github.com/vibheksoni/unbuned/blob/master/README.md#4-amp-cli-ampexe-001790956876
 
 Cline CLI (cline.exe, 111.9 MB, 212 modules, 13 assets)
-    python unbuned.py cline.exe -o output/cline/full --all --format
+    unbuned cline.exe -o output/cline/full --all --format
     Modules: 212
     js length: 18386663
     rebuilt length: 18386663
@@ -104,7 +104,7 @@ Cline CLI (cline.exe, 111.9 MB, 212 modules, 13 assets)
 
 An AOT build has no JavaScript inside it, only native code. unbuned decodes that code, rebuilds the control flow and writes every function out, grouped by the source module it came from.
 
-    python unbuned.py app.exe --lift
+    unbuned app.exe --lift
 
 Output tree:
     output/app/functions/modules/
@@ -137,7 +137,7 @@ Notes: fields the image does not record are written by offset, so _14 and _18 ar
 
 Point unbuned at an app folder, the folder of its executable or an app.asar. The archive is read in pure Python, every script is formatted, and the bundle is split into one file per module.
 
-    python unbuned.py SomeApp/resources/app.asar -o output/someapp
+    unbuned SomeApp/resources/app.asar -o output/someapp
 
 Output tree (illustrative, made-up app):
     app.asar/
@@ -175,7 +175,7 @@ Notes: vendor/lodash/8126.js is named from the library banner that its own code 
 
 The formatter never runs the code it reads. It unpacks the string array statically, folds the constants, then rewrites the minified statements into ordinary ones.
 
-    python unbuned.py bundle.js
+    unbuned bundle.js
 
 obfuscator.io string array, before:
     var _0x1a2b = ['log', 'Hello, world!'];
@@ -213,12 +213,11 @@ minified statements and literals, after:
 
 ## Options
 
-Clone it and run it. There is no install step.
+Install it from PyPI, or run it from a clone with python -m unbuned.
 
-    git clone https://github.com/vibheksoni/unbuned.git
-    cd unbuned
-    python unbuned.py app.exe --inspect
-    python unbuned.py app.exe --all --format
+    pip install unbuned
+    unbuned app.exe --inspect
+    unbuned app.exe --all --format
 
 Run --inspect first to see what is inside a file without writing anything. Output goes to output/<name>/, and the JavaScript lands in output/<name>/<name>.js.
 
@@ -277,7 +276,7 @@ Electron
 
 What does unbuned reverse? Four kinds of JavaScript app. Bun executables on Windows, macOS and Linux give back their JavaScript bundle, modules and original sources. Bun AOT builds, which ship machine code, are lifted back to JavaScript. Electron apps are unpacked from app.asar and split into modules. Obfuscated and minified code is unpacked and deminified by the built-in formatter.
 
-Do I need to install anything? No. unbuned is one Python file with its own packages, and it uses only the standard library. Python 3.7 or newer is enough. The one optional extra is zstandard, which unpacks the Zstandard-compressed assets some bundles embed. Without it those files are kept compressed.
+Do I need to install anything? Only unbuned itself: pip install unbuned. It has no dependencies and uses only the standard library, on Python 3.7 or newer. From a clone, python -m unbuned works without installing. The one optional extra is unbuned[zstd], which unpacks the Zstandard-compressed assets some bundles embed. Without it those files are kept compressed.
 
 Does it run the app or the code? No. Bun and Electron extraction read the file, AOT lifting decodes machine code, and the deobfuscator never runs the code it reads.
 

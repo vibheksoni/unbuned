@@ -5,9 +5,9 @@ import os
 import tempfile
 import unittest
 
-from bunaot.engine import StubKey, tables_for
-from bunaot.engine.stub_key import GENERAL_PURPOSE_REGISTERS
-from bunaot.lift import signatures, signatures_data_v6, signatures_specs
+from unbuned.bunaot.engine import StubKey, tables_for
+from unbuned.bunaot.engine.stub_key import GENERAL_PURPOSE_REGISTERS
+from unbuned.bunaot.lift import signatures, signatures_data_v6, signatures_specs
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(REPOSITORY, 'tools')
@@ -318,7 +318,7 @@ class GeneratedDataTests(unittest.TestCase):
                 with open(output, encoding='utf-8') as handle:
                     written = handle.read()
             name = 'signatures_data_v{}.py'.format(version)
-            with open(os.path.join(REPOSITORY, 'bunaot', 'lift', name), encoding='utf-8') as handle:
+            with open(os.path.join(REPOSITORY, 'unbuned', 'bunaot', 'lift', name), encoding='utf-8') as handle:
                 self.assertEqual(handle.read(), written, version)
             checked += 1
         if not checked:

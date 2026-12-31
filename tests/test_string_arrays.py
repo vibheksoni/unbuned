@@ -11,11 +11,11 @@ made; the tests only need Python.
 
 import unittest
 
-from jsformat.doc import render
-from jsformat.nodes import child_fields
-from jsformat.parser import parse
-from jsformat.printer import Printer
-from jsformat.unpack.string_arrays import inline_string_arrays
+from unbuned.jsformat.doc import render
+from unbuned.jsformat.nodes import child_fields
+from unbuned.jsformat.parser import parse
+from unbuned.jsformat.printer import Printer
+from unbuned.jsformat.unpack.string_arrays import inline_string_arrays
 
 FIXTURE_PLAIN = (
     "function _0x17e9(){var _0xac11af=['log','key','length','1wtUzLs','back\\x5cslash','va"

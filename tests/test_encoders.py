@@ -8,11 +8,11 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from jsformat.unpack.encoders import decode_encoded, join_surrogates
-from jsformat.unpack.encoders_aaencode import decode_aaencode
-from jsformat.unpack.encoders_jjencode import decode_jjencode
-from jsformat.unpack.encoders_jsfuck import decode_jsfuck
-from jsformat.unpack.encoders_values import (
+from unbuned.jsformat.unpack.encoders import decode_encoded, join_surrogates
+from unbuned.jsformat.unpack.encoders_aaencode import decode_aaencode
+from unbuned.jsformat.unpack.encoders_jjencode import decode_jjencode
+from unbuned.jsformat.unpack.encoders_jsfuck import decode_jsfuck
+from unbuned.jsformat.unpack.encoders_values import (
     cook_literal, date_text, function_text, js_escape, js_unescape, native, number_text, radix_text, regexp_source,
     string_number,
 )

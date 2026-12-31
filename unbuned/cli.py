@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-unbuned - extract JavaScript from Bun-compiled executables.
+unbuned command line - extract JavaScript from Bun-compiled executables and
+route Bun AOT builds, Electron apps and plain scripts to their readers.
 
-Zero-dependency, pure-Python 3.6+ extractor for Windows PE, macOS Mach-O
+Zero-dependency, pure-Python 3.7+ extractor for Windows PE, macOS Mach-O
 (thin and universal) and Linux ELF executables produced by
 `bun build --compile`.
 
@@ -35,11 +36,9 @@ import threading
 import time
 from pathlib import Path
 
-import bunaot
-import electron
-import jsformat
-from bunaot.architecture import ARM64, X86_64, detect_architecture
-from bunaot.lift.program import lift_program
+from . import __version__, bunaot, electron, jsformat
+from .bunaot.architecture import ARM64, X86_64, detect_architecture
+from .bunaot.lift.program import lift_program
 
 LIFTABLE_ARCHITECTURES = (X86_64, ARM64)
 BUN_MAGIC = b'\xe5\x02\x80\x01'
@@ -3964,8 +3963,9 @@ def build_parser():
     """
     parser = argparse.ArgumentParser(
         prog='unbuned',
-        description='Extract JavaScript from Bun-compiled executables.',
+        description='Reverse the JavaScript inside Bun executables, Bun AOT builds, Electron apps and obfuscated scripts.',
     )
+    parser.add_argument('--version', action='version', version='unbuned {}'.format(__version__))
     parser.add_argument('executable', help='A Bun or Bun AOT executable, an Electron app folder or .asar archive, or a .js file')
     parser.add_argument('-o', '--output', help='Output directory (default: output/<name>)')
     parser.add_argument('-m', '--modules', action='store_true',

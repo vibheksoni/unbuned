@@ -1,7 +1,7 @@
 export const lift = {
   title: 'Bun AOT: machine code lifted back to JavaScript',
   lede: 'An AOT build has no JavaScript inside it, only native code. unbuned decodes that code, rebuilds the control flow and writes every function out, grouped by the source module it came from.',
-  command: 'python unbuned.py app.exe --lift',
+  command: 'unbuned app.exe --lift',
   tree: `output/app/functions/modules/
   one file per source module
 output/app/functions/unplaced/

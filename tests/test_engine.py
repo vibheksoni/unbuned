@@ -4,11 +4,11 @@ import os
 import struct
 import unittest
 
-import bunaot
-import unbuned
-from bunaot import engine
-from bunaot.engine import InstanceSizes, StubKey, tables_for
-from bunaot.engine.stub_key import DEFAULT_FORMAT_VERSION
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot import engine
+from unbuned.bunaot.engine import InstanceSizes, StubKey, tables_for
+from unbuned.bunaot.engine.stub_key import DEFAULT_FORMAT_VERSION
 
 ENGINE_SOURCE_VARIABLE = 'UNBUNED_ENGINE_SOURCE'
 ENGINE_SOURCE_V8_VARIABLE = 'UNBUNED_ENGINE_SOURCE_V8'

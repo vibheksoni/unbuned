@@ -9,14 +9,14 @@ import os
 import random
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.arm64 import DecodeError, Immediate, Memory, Register, decode, decode_range
-from bunaot.arm64.bitmasks import expand
-from bunaot.arm64.fp import expand_constant
-from bunaot.functions import FunctionTable
-from bunaot.program_tables import ProgramTables
-from bunaot.text import ImageText
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.arm64 import DecodeError, Immediate, Memory, Register, decode, decode_range
+from unbuned.bunaot.arm64.bitmasks import expand
+from unbuned.bunaot.arm64.fp import expand_constant
+from unbuned.bunaot.functions import FunctionTable
+from unbuned.bunaot.program_tables import ProgramTables
+from unbuned.bunaot.text import ImageText
 
 try:
     from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs

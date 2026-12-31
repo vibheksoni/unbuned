@@ -37,14 +37,14 @@ import sys
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPOSITORY)
 
-import bunaot
-import unbuned
-from bunaot.functions import FunctionTable
-from bunaot.lift import signatures
-from bunaot.lift.stubs import StubMap
-from bunaot.program_tables import ProgramTables
-from bunaot.sites import SiteNames
-from bunaot.x86 import DecodeError, Immediate, Register, decode
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.functions import FunctionTable
+from unbuned.bunaot.lift import signatures
+from unbuned.bunaot.lift.stubs import StubMap
+from unbuned.bunaot.program_tables import ProgramTables
+from unbuned.bunaot.sites import SiteNames
+from unbuned.bunaot.x86 import DecodeError, Immediate, Register, decode
 
 DEFAULT_BINARY = 'C:/Users/win/.local/bin/claude.exe'
 DEFAULT_PER_FAMILY = 300

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/unbuned.png" alt="unbuned logo" width="200"/>
+<img src="https://raw.githubusercontent.com/vibheksoni/unbuned/master/assets/unbuned.png" alt="unbuned logo" width="200"/>
 
 # unbuned
 
@@ -9,7 +9,8 @@
 One zero-dependency Python tool for reverse engineering, malware analysis, security research, and code recovery. Point it at a Bun-compiled executable, a `bun build --compile --aot` executable that ships machine code instead of JavaScript, an Electron app or its `app.asar` archive, or a minified bundle, and it hands back readable, organized JavaScript.
 
 [![Python](https://img.shields.io/badge/Python-3.7+-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/vibheksoni/unbuned/blob/master/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/unbuned.svg)](https://pypi.org/project/unbuned/)
 [![Release](https://img.shields.io/github/v/release/vibheksoni/unbuned)](https://github.com/vibheksoni/unbuned/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20PE%20%7C%20macOS%20Mach--O%20%7C%20Linux%20ELF-lightgrey.svg)](https://github.com/vibheksoni/unbuned)
 [![Dependencies](https://img.shields.io/badge/Dependencies-None-success.svg)](https://www.python.org/downloads/)
@@ -37,11 +38,11 @@ If you want to reverse engineer a Bun CLI, inspect a suspicious packed binary, a
 
 | Target                            | What you get                                                        | Command                              |
 | --------------------------------- | ------------------------------------------------------------------- | ------------------------------------ |
-| Bun executable                    | The bundled JavaScript, split into named modules                    | `python unbuned.py app.exe -m`       |
-| Bun AOT executable                | Image tables, and JavaScript lifted from the machine code           | `python unbuned.py app.exe --lift`   |
-| Electron app folder or `app.asar` | A readable tree of every script, one file per module, plus findings | `python unbuned.py "<app folder>"`   |
-| Minified or obfuscated code       | Formatted, deobfuscated and deminified JavaScript                   | `python unbuned.py bundle.js`        |
-| JavaScript inside a Bun executable | The same, applied to the extracted bundle                          | `python unbuned.py app.exe --format` |
+| Bun executable                    | The bundled JavaScript, split into named modules                    | `unbuned app.exe -m`       |
+| Bun AOT executable                | Image tables, and JavaScript lifted from the machine code           | `unbuned app.exe --lift`   |
+| Electron app folder or `app.asar` | A readable tree of every script, one file per module, plus findings | `unbuned "<app folder>"`   |
+| Minified or obfuscated code       | Formatted, deobfuscated and deminified JavaScript                   | `unbuned bundle.js`        |
+| JavaScript inside a Bun executable | The same, applied to the extracted bundle                          | `unbuned app.exe --format` |
 
 ## Why It Exists
 
@@ -56,11 +57,26 @@ If this tool saves you time, star the repo. That is what helps it reach more rev
 ## Installation
 
 ```bash
-git clone https://github.com/vibheksoni/unbuned.git
-cd unbuned
+pip install unbuned
 ```
 
-No dependencies required. Just Python 3.7 or higher. Node.js, npm and Bun are not needed to run `unbuned`.
+That puts an `unbuned` command on your path. It has no dependencies, needs only Python 3.7 or higher, and does not need Node.js, npm or Bun.
+
+To unpack the Zstandard-compressed files some Bun bundles embed, install the optional extra:
+
+```bash
+pip install "unbuned[zstd]"
+```
+
+To run it from a clone instead, without installing anything:
+
+```bash
+git clone https://github.com/vibheksoni/unbuned.git
+cd unbuned
+python -m unbuned <path>
+```
+
+`python -m unbuned` takes the same arguments as the `unbuned` command everywhere below.
 
 ---
 
@@ -69,15 +85,15 @@ No dependencies required. Just Python 3.7 or higher. Node.js, npm and Bun are no
 Every target uses the same command. Pass it a Bun executable, a Bun AOT executable, an Electron app folder, an `app.asar` archive, or a JavaScript file:
 
 ```bash
-python unbuned.py <path>
+unbuned <path>
 ```
 
 ### Bun Executable
 
 ```bash
-python unbuned.py droid.exe
-python unbuned.py amp.exe
-python unbuned.py cline.exe
+unbuned droid.exe
+unbuned amp.exe
+unbuned cline.exe
 ```
 
 Output lands here:
@@ -91,9 +107,9 @@ output/<executable-name>/<executable-name>.js
 An executable built with `--compile --aot` has no JavaScript to extract, so add `--lift`. Start with `--inspect`, which reads the image tables without writing anything, then lift a small sample before committing to a full run:
 
 ```bash
-python unbuned.py app.exe --inspect
-python unbuned.py app.exe --lift --lift-first 0 --lift-count 2000
-python unbuned.py app.exe --lift
+unbuned app.exe --inspect
+unbuned app.exe --lift --lift-first 0 --lift-count 2000
+unbuned app.exe --lift
 ```
 
 The lifted functions land in `output/<executable-name>/functions/`, one file per source module.
@@ -103,9 +119,9 @@ The lifted functions land in `output/<executable-name>/functions/`, one file per
 Point it at the app folder, the folder that holds its executable, or the `.asar` archive itself:
 
 ```bash
-python unbuned.py "<app folder>"
-python unbuned.py "<app folder>/resources/app.asar" -o output/app
-python unbuned.py "<app folder>" --include ".vite/build/*.js"
+unbuned "<app folder>"
+unbuned "<app folder>/resources/app.asar" -o output/app
+unbuned "<app folder>" --include ".vite/build/*.js"
 ```
 
 Each archive is written to `output/<name>/app.asar/`, where `<name>` is the app folder or the archive's file stem. Every script is formatted, the bundles are split into modules, and `findings.md` sits beside them.
@@ -115,8 +131,8 @@ Each archive is written to `output/<name>/app.asar/`, where `<name>` is the app 
 Pass a `.js`, `.mjs` or `.cjs` file and it is unpacked, deobfuscated, deminified and printed for reading. Nothing in it is run:
 
 ```bash
-python unbuned.py bundle.js
-python unbuned.py packed.js -o output/packed --indent 4
+unbuned bundle.js
+unbuned packed.js -o output/packed --indent 4
 ```
 
 The result is written to `output/<file-stem>/<file-name>`.
@@ -126,9 +142,9 @@ The result is written to `output/<file-stem>/<file-name>`.
 `--format` reformats the JavaScript of a Bun executable: it deobfuscates and deminifies the code, then prints it for reading. Electron scripts are always formatted, and `--indent` and `--wrap-at` apply to them too.
 
 ```bash
-python unbuned.py droid.exe --format
-python unbuned.py droid.exe --format --indent 4 --wrap-at 120
-python unbuned.py droid.exe --all --format
+unbuned droid.exe --format
+unbuned droid.exe --format --indent 4 --wrap-at 120
+unbuned droid.exe --all --format
 ```
 
 ### Options
@@ -158,9 +174,9 @@ python unbuned.py droid.exe --all --format
 | `-q`, `--quiet`      | Suppress progress output                                                                                 |
 
 ```bash
-python unbuned.py droid.exe --inspect
-python unbuned.py droid.exe -a
-python unbuned.py droid.exe --inspect --json | jq .module_count
+unbuned droid.exe --inspect
+unbuned droid.exe -a
+unbuned droid.exe --inspect --json | jq .module_count
 ```
 
 ## Everything In One Dump
@@ -236,7 +252,7 @@ each introduced by a `// @bun` header line. `--modules` writes them out
 separately so you can grep, diff, and open them individually:
 
 ```bash
-python unbuned.py droid.exe -m
+unbuned droid.exe -m
 ```
 
 ```text
@@ -327,9 +343,9 @@ Bun ships minified code, and minified code is one enormous line per module.
 deminifier so the output reads like source, without installing anything:
 
 ```bash
-python unbuned.py droid.exe --format
-python unbuned.py droid.exe --format --indent 4 --wrap-at 120
-python unbuned.py droid.exe --all --format
+unbuned droid.exe --format
+unbuned droid.exe --format --indent 4 --wrap-at 120
+unbuned droid.exe --all --format
 ```
 
 ### Why It Is Built In
@@ -406,10 +422,10 @@ Point `unbuned` at an Electron app folder, the folder of its executable, or an
 `.asar` archive:
 
 ```bash
-python unbuned.py "C:/Program Files/SomeApp"
-python unbuned.py SomeApp/resources/app.asar -o output/someapp
-python unbuned.py SomeApp/resources/app.asar --include ".vite/build/*.js"
-python unbuned.py "C:/Program Files/SomeApp" -j 2
+unbuned "C:/Program Files/SomeApp"
+unbuned SomeApp/resources/app.asar -o output/someapp
+unbuned SomeApp/resources/app.asar --include ".vite/build/*.js"
+unbuned "C:/Program Files/SomeApp" -j 2
 ```
 
 The archives are found under the folder itself, `resources`,
@@ -553,9 +569,9 @@ A plain run writes the image's tables to `output/<name>/`: `image.json`,
 `--lift` turns the machine code back into JavaScript:
 
 ```bash
-python unbuned.py app.exe --lift                                   # everything, one worker per CPU
-python unbuned.py app.exe --lift -j 4                              # fewer workers, less memory
-python unbuned.py app.exe --lift --lift-first 0 --lift-count 2000  # quick sample
+unbuned app.exe --lift                                   # everything, one worker per CPU
+unbuned app.exe --lift -j 4                              # fewer workers, less memory
+unbuned app.exe --lift --lift-first 0 --lift-count 2000  # quick sample
 ```
 
 ```text
@@ -658,7 +674,7 @@ Zstandard frames inside the same section and never appear in the source at
 all. `--assets` finds and extracts them:
 
 ```bash
-python unbuned.py droid.exe --assets
+unbuned droid.exe --assets
 ```
 
 ```text
@@ -714,7 +730,7 @@ Zstandard support is optional. When no binding is installed the frames are
 still extracted, just left compressed as `.zst`:
 
 ```bash
-pip install zstandard
+pip install "unbuned[zstd]"
 ```
 ---
 
@@ -726,7 +742,7 @@ each module record points at. This is the only place the original TypeScript
 survives, because the bundle itself has already been flattened into chunks.
 
 ```bash
-python unbuned.py droid.exe --sources
+unbuned droid.exe --sources
 ```
 
 ```text
@@ -782,7 +798,7 @@ a failure.
 Run the executable through `unbuned`:
 
 ```bash
-python unbuned.py droid.exe
+unbuned droid.exe
 ```
 
 **Output**
@@ -811,7 +827,7 @@ Factory CLI v0.232.0 (275 MB) is worth a full dump, and it is the binary that
 exercises source recovery:
 
 ```bash
-python unbuned.py ~/bin/droid.exe -o output/droid/full --all --format
+unbuned ~/bin/droid.exe -o output/droid/full --all --format
 ```
 
 ```text
@@ -845,7 +861,7 @@ So the bundle carries a source map, and `--sources` turns it into the real
 project:
 
 ```bash
-python unbuned.py freebuff.exe -o output/freebuff/full --all --format
+unbuned freebuff.exe -o output/freebuff/full --all --format
 ```
 
 ```text
@@ -900,7 +916,7 @@ The strings show what it is: an OpenCode fork with its own API host, carrying
 `OPENCODE_` identifiers and `api.randomlabs.ai` endpoints throughout.
 
 ```bash
-python unbuned.py slate.exe -o output/slate/full --all --format
+unbuned slate.exe -o output/slate/full --all --format
 ```
 
 ### 4. Amp CLI (`amp.exe`), 0.0.1790956876
@@ -999,7 +1015,7 @@ Write the module tree back out with `B:/~BUN/root/` rewritten to `./` and the
 identical output with matching exit codes.
 
 ```bash
-python unbuned.py cline.exe -o output/cline/full --all --format
+unbuned cline.exe -o output/cline/full --all --format
 ```
 
 These samples are the proof point. `unbuned` is built to rip useful code out of
@@ -1288,7 +1304,7 @@ The AOT reader and lifter are written from scratch, but these projects and paper
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](https://github.com/vibheksoni/unbuned/blob/master/LICENSE) for details.
 
 ---
 

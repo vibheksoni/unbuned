@@ -1,7 +1,7 @@
 export const deobfuscate = {
   title: 'Obfuscated and minified code, read again',
   lede: 'The formatter never runs the code it reads. It unpacks the string array statically, folds the constants, then rewrites the minified statements into ordinary ones.',
-  command: 'python unbuned.py bundle.js',
+  command: 'unbuned bundle.js',
   pairs: [
     {
       title: 'obfuscator.io string array',

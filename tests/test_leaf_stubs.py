@@ -2,19 +2,19 @@ import mmap
 import os
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.engine import tables_for
-from bunaot.lift.leaf_stubs import LeafStubs
-from bunaot.lift.leaf_stubs_kinds import classify_summary
-from bunaot.lift.leaf_stubs_summary import BodySummary, read_prologue
-from bunaot.lift.leaf_stubs_values import evaluate_compare, evaluate_test, immediate_value
-from bunaot.lift.leaf_stubs_walk import Walker
-from bunaot.program_tables import ProgramTables
-from bunaot.functions import FunctionTable
-from bunaot.lift.stubs import StubMap
-from bunaot.text import ImageText
-from bunaot.x86 import decode
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.engine import tables_for
+from unbuned.bunaot.functions import FunctionTable
+from unbuned.bunaot.lift.leaf_stubs import LeafStubs
+from unbuned.bunaot.lift.leaf_stubs_kinds import classify_summary
+from unbuned.bunaot.lift.leaf_stubs_summary import BodySummary, read_prologue
+from unbuned.bunaot.lift.leaf_stubs_values import evaluate_compare, evaluate_test, immediate_value
+from unbuned.bunaot.lift.leaf_stubs_walk import Walker
+from unbuned.bunaot.lift.stubs import StubMap
+from unbuned.bunaot.program_tables import ProgramTables
+from unbuned.bunaot.text import ImageText
+from unbuned.bunaot.x86 import decode
 
 TEST_BINARY_VARIABLE = 'UNBUNED_TEST_BINARY'
 DEFAULT_TEST_BINARY = 'C:/Users/win/.local/bin/claude.exe'

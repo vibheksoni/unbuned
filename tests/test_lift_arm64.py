@@ -16,20 +16,20 @@ import re
 import struct
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.architecture import ARM64
-from bunaot.engine import EngineTables
-from bunaot.functions_index import Unit
-from bunaot.lift.arm64.addresses import InstanceAddress
-from bunaot.lift.arm64.cfg import Arm64ControlFlow
-from bunaot.lift.arm64.conditions import compare_branch_condition, condition_of
-from bunaot.lift.arm64.guards import slow_edges
-from bunaot.lift.arm64.lifter import Arm64FunctionLifter
-from bunaot.lift.arm64.state import MachineState, canonical
-from bunaot.lift.context import ProgramContext
-from bunaot.lift.function_lifter import render_function
-from bunaot.lift.ir import Binary, Name, Raw, Unary
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.architecture import ARM64
+from unbuned.bunaot.engine import EngineTables
+from unbuned.bunaot.functions_index import Unit
+from unbuned.bunaot.lift.arm64.addresses import InstanceAddress
+from unbuned.bunaot.lift.arm64.cfg import Arm64ControlFlow
+from unbuned.bunaot.lift.arm64.conditions import compare_branch_condition, condition_of
+from unbuned.bunaot.lift.arm64.guards import slow_edges
+from unbuned.bunaot.lift.arm64.lifter import Arm64FunctionLifter
+from unbuned.bunaot.lift.arm64.state import MachineState, canonical
+from unbuned.bunaot.lift.context import ProgramContext
+from unbuned.bunaot.lift.function_lifter import render_function
+from unbuned.bunaot.lift.ir import Binary, Name, Raw, Unary
 
 BUILD_ROOT = os.path.join(os.path.expanduser('~'), '.cache', 'unbuned-ref', 'claude-builds', '2.1.358')
 BUILD_PATHS = {

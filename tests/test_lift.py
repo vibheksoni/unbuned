@@ -13,20 +13,20 @@ import struct
 import unittest
 from pathlib import Path
 
-import bunaot
-import unbuned
-from bunaot.architecture import ARM64, X86_64, detect_architecture
-from bunaot.lift.cleanup import clean
-from bunaot.lift.context import ProgramContext
-from bunaot.lift.function_lifter import FunctionLifter, UnitLifter, compressed_value, render_function
-from bunaot.lift.idioms import rewrite
-from bunaot.lift.ir import Assign, Binary, Block, Call, Declare, Do, If, Literal, Member, Name, Raw, Return, Throw, Unary
-from bunaot.lift.leaf_meaning import stub_operation
-from bunaot.lift.semantics import Semantics, simplify
-from bunaot.lift.state import MachineState
-from bunaot.lift.templates import build, method_name, static_name
-from bunaot.lift.values import as_number, as_value, boxed_constant
-from bunaot.x86 import Memory
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.architecture import ARM64, X86_64, detect_architecture
+from unbuned.bunaot.lift.cleanup import clean
+from unbuned.bunaot.lift.context import ProgramContext
+from unbuned.bunaot.lift.function_lifter import FunctionLifter, UnitLifter, compressed_value, render_function
+from unbuned.bunaot.lift.idioms import rewrite
+from unbuned.bunaot.lift.ir import Assign, Binary, Block, Call, Declare, Do, If, Literal, Member, Name, Raw, Return, Throw, Unary
+from unbuned.bunaot.lift.leaf_meaning import stub_operation
+from unbuned.bunaot.lift.semantics import Semantics, simplify
+from unbuned.bunaot.lift.state import MachineState
+from unbuned.bunaot.lift.templates import build, method_name, static_name
+from unbuned.bunaot.lift.values import as_number, as_value, boxed_constant
+from unbuned.bunaot.x86 import Memory
 
 CLAUDE_EXECUTABLE = Path.home() / '.local' / 'bin' / 'claude.exe'
 SAMPLED_UNITS = 200

@@ -9,10 +9,9 @@ export interface FlagGroup {
   flags: Flag[];
 }
 
-export const setup = `git clone https://github.com/vibheksoni/unbuned.git
-cd unbuned
-python unbuned.py app.exe --inspect
-python unbuned.py app.exe --all --format`;
+export const setup = `pip install unbuned
+unbuned app.exe --inspect
+unbuned app.exe --all --format`;
 
 export const setupNote =
   'Run --inspect first to see what is inside a file without writing anything. Output goes to output/<name>/, and the JavaScript lands in output/<name>/<name>.js.';

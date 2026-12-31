@@ -7,11 +7,11 @@ that no statement was lost on the way.
 
 import unittest
 
-from bunaot.lift.ir import (
+from unbuned.bunaot.lift.ir import (
     ArrayLiteral, Assign, Binary, Block, Call, Declare, Do, If, Jump, Literal, Loop, Member, Name, ObjectLiteral, Raw,
     Return, Unary,
 )
-from bunaot.lift.local_names import rename_locals
+from unbuned.bunaot.lift.local_names import rename_locals
 
 
 def render(statement):

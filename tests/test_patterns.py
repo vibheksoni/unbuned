@@ -9,24 +9,24 @@ import time
 import unittest
 from pathlib import Path
 
-import bunaot
-import unbuned
-from bunaot.engine import InstanceSizes, tables_for
-from bunaot.errors import ImageError
-from bunaot.functions import FunctionTable
-from bunaot.objects import ObjectTable
-from bunaot.lift.patterns import Patterns
-from bunaot.lift.patterns_guards import GuardContext, classify_guard, flags_taken, intervals_of
-from bunaot.lift.patterns_layout import InstanceMap, read_named_variables
-from bunaot.lift.patterns_types import canonical_register
-from bunaot.lift.patterns_values import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.engine import InstanceSizes, tables_for
+from unbuned.bunaot.errors import ImageError
+from unbuned.bunaot.functions import FunctionTable
+from unbuned.bunaot.lift.patterns import Patterns
+from unbuned.bunaot.lift.patterns_guards import GuardContext, classify_guard, flags_taken, intervals_of
+from unbuned.bunaot.lift.patterns_layout import InstanceMap, read_named_variables
+from unbuned.bunaot.lift.patterns_types import canonical_register
+from unbuned.bunaot.lift.patterns_values import (
     capture_index,
     classify_constant,
     field_access,
     shape_of_word,
 )
-from bunaot.program_tables import ProgramTables
-from bunaot.x86 import DecodeError, Memory, decode
+from unbuned.bunaot.objects import ObjectTable
+from unbuned.bunaot.program_tables import ProgramTables
+from unbuned.bunaot.x86 import DecodeError, Memory, decode
 
 CLAUDE_EXECUTABLE = Path.home() / '.local' / 'bin' / 'claude.exe'
 ENGINE = tables_for(6)

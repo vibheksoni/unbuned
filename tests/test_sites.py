@@ -4,16 +4,16 @@ import os
 import struct
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.errors import ImageError
-from bunaot.prefix_code import read_codes
-from bunaot.side_tables import FaultSites, SideTables, UnitSideTable, flag_names
-from bunaot.side_tables_calls import CallSite, Handler, InlineFrame
-from bunaot.side_tables_faults import LaterWords, decode_throw
-from bunaot.side_tables_stream import CodedStream, SideTableKind, plain_varint, zigzag_decode
-from bunaot.sites import ARM64_LINUX_LAYOUT, X86_64_LAYOUT, InstanceLayout, InstanceSizes, SiteNames
-from bunaot.text import IdentifierEntry
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.errors import ImageError
+from unbuned.bunaot.prefix_code import read_codes
+from unbuned.bunaot.side_tables import FaultSites, SideTables, UnitSideTable, flag_names
+from unbuned.bunaot.side_tables_calls import CallSite, Handler, InlineFrame
+from unbuned.bunaot.side_tables_faults import LaterWords, decode_throw
+from unbuned.bunaot.side_tables_stream import CodedStream, SideTableKind, plain_varint, zigzag_decode
+from unbuned.bunaot.sites import ARM64_LINUX_LAYOUT, X86_64_LAYOUT, InstanceLayout, InstanceSizes, SiteNames
+from unbuned.bunaot.text import IdentifierEntry
 
 CLAUDE_PATH = 'C:/Users/win/.local/bin/claude.exe'
 KIB = 1024

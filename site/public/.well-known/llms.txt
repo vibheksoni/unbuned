@@ -9,9 +9,9 @@ Plain-text version of this page: https://vibheksoni.com/unbuned/llms-full.txt
 
 ## Use it
 
-- [Quick start](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): clone the repo and run `python unbuned.py <path>`. No install step, Python 3.7 or newer.
-- [Inspect without writing](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `python unbuned.py app.exe --inspect`, and `--json` for the same report as JSON.
-- [Everything at once](https://github.com/vibheksoni/unbuned/blob/master/README.md#everything-in-one-dump): `python unbuned.py app.exe --all` writes modules, sources, assets, manifests and bytecode.
+- [Quick start](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): install with `pip install unbuned`, then run `unbuned <path>`. No dependencies, Python 3.7 or newer.
+- [Inspect without writing](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `unbuned app.exe --inspect`, and `--json` for the same report as JSON.
+- [Everything at once](https://github.com/vibheksoni/unbuned/blob/master/README.md#everything-in-one-dump): `unbuned app.exe --all` writes modules, sources, assets, manifests and bytecode.
 - [Output location](https://github.com/vibheksoni/unbuned/blob/master/README.md#quick-start): `output/<name>/<name>.js` for Bun executables.
 
 ## What it reverses

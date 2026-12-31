@@ -8,9 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-import unbuned
-
-
+from unbuned import cli as unbuned
 def build_source_map(sources, mapping_length=7):
     """
     Build a standalone source map record the way the compiler writes it.

@@ -10,7 +10,7 @@ convention. Most of them only compose a few builders, such as
 `signatureOf` function, or a call to a key builder like
 `callMethodById(key.count())`. This tool evaluates that small language for
 every family of one image format version and writes one recipe per family
-to `bunaot/lift/signatures_data_v<version>.py`. A family whose function uses
+to `unbuned/bunaot/lift/signatures_data_v<version>.py`. A family whose function uses
 anything else gets no recipe, and the reason is written next to the others.
 The source must be the engine commit that the engine tables of that version
 were generated from.
@@ -37,7 +37,7 @@ import re
 import sys
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTPUT_DIRECTORY = os.path.join(REPOSITORY, 'bunaot', 'lift')
+OUTPUT_DIRECTORY = os.path.join(REPOSITORY, 'unbuned', 'bunaot', 'lift')
 MAX_DEPTH = 12
 STUB_REGISTER_PREFIX = 'StubRegister::'
 PREPROCESSOR = '\x23'
@@ -864,7 +864,7 @@ def engine_tables(version):
         EngineTables: The tables of the version.
     """
     sys.path.insert(0, REPOSITORY)
-    from bunaot.engine import tables_for
+    from unbuned.bunaot.engine import tables_for
 
     return tables_for(version)
 

@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unbuned"
+dynamic = ["version"]
+description = "Reverse the JavaScript inside Bun executables, Bun AOT builds, Electron apps and obfuscated scripts. Zero dependencies."
+readme = "README.md"
+requires-python = ">=3.7"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Vibhek Soni" }]
+keywords = [
+    "reverse-engineering",
+    "bun",
+    "bun-aot",
+    "decompiler",
+    "electron",
+    "asar",
+    "javascript",
+    "deobfuscator",
+    "deminifier",
+    "webpack",
+    "malware-analysis",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: JavaScript",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+    "Topic :: Software Development :: Disassemblers",
+    "Topic :: Software Development :: Debuggers",
+    "Topic :: Utilities",
+]
+
+[project.optional-dependencies]
+zstd = ["zstandard"]
+
+[project.urls]
+Homepage = "https://vibheksoni.com/unbuned/"
+Source = "https://github.com/vibheksoni/unbuned"
+Issues = "https://github.com/vibheksoni/unbuned/issues"
+Writeup = "https://opendoors.wtf/blog/unbuned-bun-executables/"
+
+[project.scripts]
+unbuned = "unbuned.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "unbuned.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["unbuned", "unbuned.*"]

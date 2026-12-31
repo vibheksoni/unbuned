@@ -216,13 +216,13 @@ _ignore/
 
 # Raw JSC bytecode dumps. The head blob alone is 103.9 MB, past GitHub's
 # 100 MB per-file hard limit, and it is opaque bytecode nobody can read.
-# Regenerate with: python unbuned.py <exe> --all --bytecode
+# Regenerate with: unbuned <exe> --all --bytecode
 *.bytecode-head.bin
 *.bytecode-tail.bin
 
 # Extractions are regenerable artifacts of other people's binaries, not source.
 # Reproduce any of them locally with:
-#   python unbuned.py <exe> -o output/<name> --all --format
+#   unbuned <exe> -o output/<name> --all --format
 output/
 
 # __pycache__

@@ -1,11 +1,11 @@
 import collections
 import unittest
 
-from bunaot.lift.facts import collect_facts
-from bunaot.lift.ir import Assign, Block, Call, Declare, Do, Function, Member, Name, ObjectLiteral, PLACEHOLDER, ReferenceStyle
-from bunaot.lift.layout import assign_modules, module_file
-from bunaot.lift.naming import choose_names, identifier
-from bunaot.lift.output import distinct_paths
+from unbuned.bunaot.lift.facts import collect_facts
+from unbuned.bunaot.lift.ir import Assign, Block, Call, Declare, Do, Function, Member, Name, ObjectLiteral, PLACEHOLDER, ReferenceStyle
+from unbuned.bunaot.lift.layout import assign_modules, module_file
+from unbuned.bunaot.lift.naming import choose_names, identifier
+from unbuned.bunaot.lift.output import distinct_paths
 
 FakeModule = collections.namedtuple('FakeModule', ['index', 'kind', 'path', 'raw'])
 FakeInfo = collections.namedtuple('FakeInfo', ['name', 'trace', 'kind'])

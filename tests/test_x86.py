@@ -9,9 +9,9 @@ import struct
 import time
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.x86 import DecodeError, Immediate, Instruction, Memory, Register, decode, decode_range
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.x86 import DecodeError, Immediate, Instruction, Memory, Register, decode, decode_range
 
 try:
     from capstone import CS_ARCH_X86, CS_MODE_64, Cs

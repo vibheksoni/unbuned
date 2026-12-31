@@ -19,7 +19,7 @@ const shRules: Rule[] = [
   ['t-s', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
   ['t-c', /#[^\n]*/],
   ['t-o', /(?<=^|\s)-{1,2}[A-Za-z][\w-]*/],
-  ['t-f', /\b(?:python|git|cd|node|npm|bun)\b/],
+  ['t-f', /\b(?:python|git|cd|node|npm|bun|pip)\b|(?<=^|\n)unbuned\b/],
 ];
 
 const mdRules: Rule[] = [

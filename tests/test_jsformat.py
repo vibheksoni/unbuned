@@ -4,8 +4,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from jsformat import ParseError, format_js
-from jsformat.parser import parse
+from unbuned.jsformat import ParseError, format_js
+from unbuned.jsformat.parser import parse
 
 TRICKY = [
     'var a=1,b=function(){return this}',

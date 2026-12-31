@@ -1,7 +1,7 @@
 export const electron = {
   title: 'Electron: an app.asar split into modules, with findings',
   lede: 'Point unbuned at an app folder, the folder of its executable or an app.asar. The archive is read in pure Python, every script is formatted, and the bundle is split into one file per module.',
-  command: 'python unbuned.py SomeApp/resources/app.asar -o output/someapp',
+  command: 'unbuned SomeApp/resources/app.asar -o output/someapp',
   tree: `app.asar/
   .vite/build/main/
     _chunk.js

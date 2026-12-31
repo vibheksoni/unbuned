@@ -10,9 +10,9 @@ import itertools
 import random
 import unittest
 
-from bunaot.lift.idioms import rewrite
-from bunaot.lift.ir import Binary, Block, Call, Do, If, Literal, Member, Name, Raw, Unary
-from bunaot.lift.type_tests import (
+from unbuned.bunaot.lift.idioms import rewrite
+from unbuned.bunaot.lift.ir import Binary, Block, Call, Do, If, Literal, Member, Name, Raw, Unary
+from unbuned.bunaot.lift.type_tests import (
     INDEXING_SHAPES,
     INDEXING_TYPES,
     INLINE_TYPE_FLAGS,

@@ -33,7 +33,7 @@ import subprocess
 import sys
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENGINE_PACKAGE = os.path.join(REPOSITORY, 'bunaot', 'engine')
+ENGINE_PACKAGE = os.path.join(REPOSITORY, 'unbuned', 'bunaot', 'engine')
 SUPPORTED_VERSIONS = (6, 8)
 LINE_WIDTH = 110
 KB = 1024
@@ -1329,7 +1329,7 @@ def parse_arguments(argv):
     parser.add_argument('--webkit', required=True, help='the Source/JavaScriptCore/aot directory of the engine')
     parser.add_argument('--version', type=int, required=True, help='the image format version')
     parser.add_argument('--commit', default=None, help='the engine commit, read from git when omitted')
-    parser.add_argument('--output', default=None, help='the module to write, bunaot/engine/v<version>.py by default')
+    parser.add_argument('--output', default=None, help='the module to write, unbuned/bunaot/engine/v<version>.py by default')
     return parser.parse_args(argv)
 
 

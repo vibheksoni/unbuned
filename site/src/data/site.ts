@@ -37,5 +37,5 @@ export const profiles = [
 
 export const cta = {
   title: 'Point it at an app.',
-  body: 'Clone the repo, run one command on a Bun executable, an AOT build or an Electron folder, then read the code instead of guessing at it.',
+  body: 'Install it with pip, run one command on a Bun executable, an AOT build or an Electron folder, then read the code instead of guessing at it.',
 };

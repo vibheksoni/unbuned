@@ -28,7 +28,7 @@ export const samples: Sample[] = [
     vendor: 'Factory',
     mark: 'factory',
     meta: 'droid.exe, 275 MB, 623 modules, 4,914 sources',
-    command: 'python unbuned.py droid.exe -o output/droid/full --all --format',
+    command: 'unbuned droid.exe -o output/droid/full --all --format',
     output: [
       'Modules: 623 files in output/droid/full/modules',
       'Assets: 80 files in output/droid/full/assets [decompressed]',
@@ -46,7 +46,7 @@ export const samples: Sample[] = [
     vendor: 'Freebuff',
     mark: 'freebuff',
     meta: 'freebuff.exe, 142 MB, 1 module, 1,241 sources',
-    command: 'python unbuned.py freebuff.exe -o output/freebuff/full --all --format',
+    command: 'unbuned freebuff.exe -o output/freebuff/full --all --format',
     output: [
       'Modules: 1 files in output/freebuff/full/modules',
       'Assets: 22 files in output/freebuff/full/assets [decompressed]',
@@ -63,7 +63,7 @@ export const samples: Sample[] = [
     vendor: 'Random Labs',
     mark: 'slate',
     meta: 'slate.exe, 22.4 MB of JavaScript, 2 modules, 16 files',
-    command: 'python unbuned.py slate.exe -o output/slate/full --all --format',
+    command: 'unbuned slate.exe -o output/slate/full --all --format',
     output: [
       'JavaScript: 22.4 MB, formatted',
       'Modules: 2, both ES modules',
@@ -80,7 +80,7 @@ export const samples: Sample[] = [
     vendor: 'Amp',
     mark: 'amp',
     meta: 'amp.exe, 103.9 MB, 2 modules, 1 asset',
-    command: 'python unbuned.py amp.exe -o output/amp/full --all --format',
+    command: 'unbuned amp.exe -o output/amp/full --all --format',
     output: [
       'JavaScript: 13.2 MB, formatted, UTF-8',
       'Modules: 2',
@@ -97,7 +97,7 @@ export const samples: Sample[] = [
     vendor: 'Cline',
     mark: 'cline',
     meta: 'cline.exe, 111.9 MB, 212 modules, 13 assets',
-    command: 'python unbuned.py cline.exe -o output/cline/full --all --format',
+    command: 'unbuned cline.exe -o output/cline/full --all --format',
     output: [
       'Modules: 212',
       'js length: 18386663',

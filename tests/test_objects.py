@@ -4,12 +4,12 @@ import time
 import unittest
 from pathlib import Path
 
-import bunaot
-import unbuned
-from bunaot.errors import ImageError
-from bunaot.objects import ObjectTable
-from bunaot.objects_records import decode_layout_header
-from bunaot.objects_schema import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.errors import ImageError
+from unbuned.bunaot.objects import ObjectTable
+from unbuned.bunaot.objects_records import decode_layout_header
+from unbuned.bunaot.objects_schema import (
     FIELD_ACCESSOR,
     FIELD_OUT_OF_LINE,
     KIND_INSTANCE,
@@ -17,8 +17,8 @@ from bunaot.objects_schema import (
     LAYOUT_RECORD_SIZES,
     NO_NUMBER,
 )
-from bunaot.program_tables import ProgramTables, TableRange
-from bunaot.text import IdentifierEntry
+from unbuned.bunaot.program_tables import ProgramTables, TableRange
+from unbuned.bunaot.text import IdentifierEntry
 
 CLAUDE_EXECUTABLE = Path.home() / '.local' / 'bin' / 'claude.exe'
 TABLE_NAMES = (

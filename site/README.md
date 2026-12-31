@@ -34,7 +34,7 @@ and the files in `public/`.
 | `src/helpers/text.ts` | HTML escaping, and keeping command-line flags on one line in body copy |
 | `public/` | Favicons, `logo.png`, `og.png`, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `ai.txt`, `.well-known/llms.txt` |
 
-The sections, top to bottom: hero with the copyable `python unbuned.py app.exe`
+The sections, top to bottom: hero with the copyable `unbuned app.exe`
 command, four kinds of app, how it works, live examples (real Bun apps, the
 AOT lift, Electron output, deobfuscation before and after), every flag
 grouped by purpose, limits, use cases, FAQ and a footer.

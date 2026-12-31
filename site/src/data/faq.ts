@@ -12,7 +12,7 @@ export const faqs: Faq[] = [
   {
     question: 'Do I need to install anything?',
     answer:
-      'No. unbuned is one Python file with its own packages, and it uses only the standard library. Python 3.7 or newer is enough. The one optional extra is zstandard, which unpacks the Zstandard-compressed assets some bundles embed. Without it those files are kept compressed.',
+      'Only unbuned itself: pip install unbuned. It has no dependencies and uses only the standard library, on Python 3.7 or newer. From a clone, python -m unbuned works without installing. The one optional extra is unbuned[zstd], which unpacks the Zstandard-compressed assets some bundles embed. Without it those files are kept compressed.',
   },
   {
     question: 'Does it run the app or the code?',

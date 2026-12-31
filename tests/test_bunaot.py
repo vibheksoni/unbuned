@@ -6,18 +6,18 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-import bunaot
-import unbuned
-from bunaot import layout
-from bunaot.coded_texts import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot import layout
+from unbuned.bunaot.coded_texts import (
     CODE_BY_PREVIOUS_BYTE,
     NUMBER_OF_TEXT_CODES,
     PREFIX_LENGTH_CODE,
     TEXTS_IN_GROUP,
     CodedTexts,
 )
-from bunaot.prefix_code import PrefixCode, PrefixCodeReader
-from bunaot.program_tables import PROGRAM_TABLE_NAMES, ProgramTables
+from unbuned.bunaot.prefix_code import PrefixCode, PrefixCodeReader
+from unbuned.bunaot.program_tables import PROGRAM_TABLE_NAMES, ProgramTables
 
 HEADER_SIZE = 592
 NUMBERS_OFFSET = 556

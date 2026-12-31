@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from bunaot.lift.regexps import EntryShape, RegExpTable, escape_pattern, flag_letters
+from unbuned.bunaot.lift.regexps import EntryShape, RegExpTable, escape_pattern, flag_letters
 
 
 class FakeImage(object):

@@ -7,11 +7,11 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from electron import ArchiveError, AsarArchive, extract_archive, find_archives, find_module_maps
-from electron.asar import safe_destination
-from electron.findings import collect_findings, write_findings
-from electron.naming import Namer, evidence_of, module_path
-from electron.scanner import match_bracket, string_literals
+from unbuned.electron import ArchiveError, AsarArchive, extract_archive, find_archives, find_module_maps
+from unbuned.electron.asar import safe_destination
+from unbuned.electron.findings import collect_findings, write_findings
+from unbuned.electron.naming import Namer, evidence_of, module_path
+from unbuned.electron.scanner import match_bracket, string_literals
 
 
 def build_asar(path, files, unpacked=None):

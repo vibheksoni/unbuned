@@ -5,19 +5,19 @@ import struct
 import time
 import unittest
 
-import bunaot
-import unbuned
-from bunaot import modules_layout
-from bunaot.errors import ImageError
-from bunaot.modules import ModuleTable, Slot
-from bunaot.modules_layout import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot import modules_layout
+from unbuned.bunaot.errors import ImageError
+from unbuned.bunaot.modules import ModuleTable, Slot
+from unbuned.bunaot.modules_layout import (
     decode_request_record,
     decode_slot,
     decode_start_step,
     module_flag_names,
     module_kind_name,
 )
-from bunaot.program_tables import ProgramTables
+from unbuned.bunaot.program_tables import ProgramTables
 
 NONE24 = 0xFFFFFF
 CLAUDE_BINARY = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe')

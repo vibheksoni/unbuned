@@ -6,12 +6,12 @@ import types
 import unittest
 from pathlib import Path
 
-import bunaot
-import unbuned
-from bunaot.errors import ImageError
-from bunaot.functions import ConstructEntry, FunctionTable
-from bunaot.functions_index import decode_starts, decode_units
-from bunaot.functions_layout import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.errors import ImageError
+from unbuned.bunaot.functions import ConstructEntry, FunctionTable
+from unbuned.bunaot.functions_index import decode_starts, decode_units
+from unbuned.bunaot.functions_layout import (
     CONSTRUCT_ALLOCATES_THIS,
     CONSTRUCT_ONLY_RETURNS,
     FUNCTION_KIND_FIELDS,
@@ -20,10 +20,10 @@ from bunaot.functions_layout import (
     WHOLE_PLACES,
     WIDE_GROUP_FLAG,
 )
-from bunaot.functions_records import decode_closure_word, decode_kind, decode_trace
-from bunaot.header import SectionRange
-from bunaot.program_tables import ProgramTables
-from bunaot.text import ImageText
+from unbuned.bunaot.functions_records import decode_closure_word, decode_kind, decode_trace
+from unbuned.bunaot.header import SectionRange
+from unbuned.bunaot.program_tables import ProgramTables
+from unbuned.bunaot.text import ImageText
 
 CLAUDE_PATH = Path('C:/Users/win/.local/bin/claude.exe')
 FixedPart = collections.namedtuple(

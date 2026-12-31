@@ -2,10 +2,10 @@ import type { Line } from './types';
 
 export const hero = {
   lede: 'unbuned is a single, dependency-free Python tool. Point it at a Bun executable, a Bun AOT build or an Electron app, and it writes readable, named JavaScript you can search, diff and audit.',
-  command: 'python unbuned.py app.exe',
-  note: 'Free and MIT licensed. Clone it and run it, there is nothing to install.',
+  command: 'pip install unbuned',
+  note: 'Free, MIT licensed and on PyPI with no dependencies. Install it, then run unbuned app.exe.',
   facts: [
-    { value: '0', label: 'Packages to install' },
+    { value: '0', label: 'Dependencies' },
     { value: '3.7+', label: 'Python version' },
     { value: '4', label: 'Kinds of app' },
     { value: '3', label: 'Operating systems' },
@@ -13,7 +13,7 @@ export const hero = {
 };
 
 export const heroTerminal: Line[] = [
-  { kind: 'cmd', text: 'python unbuned.py droid.exe --all --format' },
+  { kind: 'cmd', text: 'unbuned droid.exe --all --format' },
   { kind: 'out', text: 'Modules: 623 files in output/droid/modules' },
   { kind: 'out', text: 'Assets: 80 files in output/droid/assets [decompressed]' },
   { kind: 'out', text: 'Asset names from module graph: 80 of 80' },

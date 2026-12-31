@@ -2,19 +2,19 @@ import mmap
 import os
 import unittest
 
-import bunaot
-import unbuned
-from bunaot.lift.conditions import condition_of
-from bunaot.lift.ir import Block, Name
-from bunaot.lift.state import MachineState
-from bunaot.lift.string_compares import (
+from unbuned import bunaot
+from unbuned import cli as unbuned
+from unbuned.bunaot.lift.conditions import condition_of
+from unbuned.bunaot.lift.ir import Block, Name
+from unbuned.bunaot.lift.state import MachineState
+from unbuned.bunaot.lift.string_compares import (
     Contract,
     StringCompares,
     pack_text,
     resolve_contract,
     unpack_text,
 )
-from bunaot.text import ImageText
+from unbuned.bunaot.text import ImageText
 
 TEST_BINARY_VARIABLE = 'UNBUNED_TEST_BINARY'
 DEFAULT_TEST_BINARY = 'C:/Users/win/.local/bin/claude.exe'
