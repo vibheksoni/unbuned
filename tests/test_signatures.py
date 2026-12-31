@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import os
 import tempfile
 import unittest
@@ -262,7 +264,8 @@ class GeneratedDataTests(unittest.TestCase):
         generator = load_tool('generate_stub_signatures')
         with tempfile.TemporaryDirectory() as directory:
             output = os.path.join(directory, 'signatures_data.py')
-            self.assertEqual(generator.main(['--webkit', ENGINE_SOURCE, '--output', output]), 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(generator.main(['--webkit', ENGINE_SOURCE, '--output', output]), 0)
             with open(output, encoding='utf-8') as handle:
                 written = handle.read()
         with open(os.path.join(REPOSITORY, 'bunaot', 'lift', 'signatures_data.py'), encoding='utf-8') as handle:

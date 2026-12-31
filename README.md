@@ -4,19 +4,19 @@
 
 # unbuned
 
-**Extract JavaScript from Bun-compiled executables**
+**Extract JavaScript from Bun-compiled executables, and lift Bun AOT native code back to JavaScript**
 
-The easiest Bun decompiler-style JavaScript extractor for reverse engineering, malware analysis, security research, and code recovery.
+The easiest Bun decompiler-style JavaScript extractor for reverse engineering, malware analysis, security research, and code recovery. It also turns `bun build --compile --aot` executables, which ship machine code instead of JavaScript, back into readable JavaScript.
 
 [![Python](https://img.shields.io/badge/Python-3.6+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/vibheksoni/unbuned)](https://github.com/vibheksoni/unbuned/releases)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20PE%20%7C%20macOS%20Mach--O-lightgrey.svg)](https://github.com/vibheksoni/unbuned)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20PE%20%7C%20macOS%20Mach--O%20%7C%20Linux%20ELF-lightgrey.svg)](https://github.com/vibheksoni/unbuned)
 [![Dependencies](https://img.shields.io/badge/Dependencies-None-success.svg)](https://www.python.org/downloads/)
 [![Stars](https://img.shields.io/github/stars/vibheksoni/unbuned?style=social)](https://github.com/vibheksoni/unbuned/stargazers)
 [![Forks](https://img.shields.io/github/forks/vibheksoni/unbuned?style=social)](https://github.com/vibheksoni/unbuned/forks)
 
-[Why It Exists](#why-it-exists) | [Quick Start](#quick-start) | [Features](#features) | [Real-World Samples](#real-world-samples) | [How It Works](#how-it-works)
+[Why It Exists](#why-it-exists) | [Quick Start](#quick-start) | [Features](#features) | [AOT Executables](#aot-executables) | [Real-World Samples](#real-world-samples) | [How It Works](#how-it-works)
 
 </div>
 
@@ -26,13 +26,15 @@ The easiest Bun decompiler-style JavaScript extractor for reverse engineering, m
 
 **unbuned** is a zero-dependency Python extractor for Bun-compiled executables. It locates the embedded Bun bundle, strips the binary noise around it, and writes clean JavaScript back to disk.
 
+Executables built with `bun build --compile --aot` carry no JavaScript at all: Bun compiles every function to native machine code ahead of time. For those, `unbuned` reads the AOT image, decodes the x86-64 or ARM64 code with its own decoders, and lifts every compiled function back to readable JavaScript, grouped into the source modules it came from. See [AOT Executables](#aot-executables).
+
 If you want to reverse engineer a Bun CLI, inspect a suspicious Bun-packed binary, recover lost app logic, or study how a production Bun app is bundled, this is the tool.
 
 ## Why It Exists
 
 I built `unbuned` for the exact moment where a Bun executable lands on disk and you do not want a full reverse-engineering project just to see the application logic. Most of the time, the thing you actually need is the JavaScript bundle, fast, with as little friction as possible.
 
-That is the whole point of this repo: one Python file, no dependencies, no install ceremony, and output you can immediately grep, diff, beautify, or audit.
+That is the whole point of this repo: plain Python, no dependencies, no install ceremony, and output you can immediately grep, diff, beautify, or audit.
 
 If this tool saves you time, star the repo. That is what helps it reach more reversers, researchers, and malware analysts.
 
@@ -88,6 +90,10 @@ output/<executable-name>/<executable-name>.js
 | `--chunk-size N` | Boundary scan granularity (default 1000) |
 | `--threshold F` | Non-text ratio that ends the JavaScript (default 0.3) |
 | `--skip-existing` | Never overwrite an existing output file |
+| `--lift` | Lift the compiled functions of an AOT executable back to JavaScript |
+| `--lift-first N` | First AOT unit to lift (default 0) |
+| `--lift-count N` | Number of AOT units to lift, for a quick sample (default all) |
+| `-j`, `--jobs N` | Worker processes for lifting (default one per CPU) |
 | `-q`, `--quiet` | Suppress progress output |
 
 ```bash
@@ -119,8 +125,10 @@ On `droid.exe` that is 6,232 files in about four and a half seconds.
 
 - Extract JavaScript from Bun-compiled executables with pure Python 3.6+
 - Reformat the recovered JavaScript with a built-in, dependency-free beautifier
-- Parse Windows PE `.bun` sections directly
-- Parse macOS Mach-O `__BUN,__bun` sections directly, thin or universal
+- Parse Windows PE `.bun` sections directly, and the `.bundata` sections of
+  AOT builds
+- Parse macOS Mach-O `__BUN,__bun` sections directly, thin or universal, and
+  the `__BUN,__bun_data` sections of AOT builds
 - Parse Linux/ELF `.bun` sections directly, 32-bit or 64-bit, either endianness
 - Fall back to Bun magic-byte discovery when section metadata is unavailable
 - Split the bundle into its individual compiled modules with a JSON manifest
@@ -131,6 +139,11 @@ On `droid.exe` that is 6,232 files in about four and a half seconds.
   it from the graph
 - Dump everything in one pass with `--all`
 - Report whether the executable runs JavaScriptCore bytecode instead of source
+- Read Bun AOT images (`--compile --aot`) and report their tables
+- Lift AOT native code back to JavaScript for x86-64 and ARM64 builds on
+  Windows, macOS and Linux, with its own instruction decoders
+- Group lifted functions into their original source modules and name them
+  from what the image records
 - Write byte-exact output with no newline translation or lossy re-encoding
 - Memory-map the input instead of loading it into RAM
 - Save clean UTF-8 JavaScript to `output/<name>/<name>.js`
@@ -144,6 +157,8 @@ On `droid.exe` that is 6,232 files in about four and a half seconds.
 - macOS thin and universal (FAT) Mach-O Bun executables
 - Linux/ELF Bun executables
 - Other Bun-packed binaries when the bundle can be located through the Bun magic-byte fallback
+- Bun AOT executables (`bun build --compile --aot`, image format 6) on x86-64
+  and ARM64: Windows, macOS, and Linux glibc and musl builds
 
 ## Splitting Into Modules
 
@@ -257,7 +272,7 @@ Size: 19,799,652 bytes (formatted)
 
 Prettier, js-beautify and Babel are Node packages, and they all build a full
 syntax tree before printing anything. That is the wrong shape for a Python tool
-that has to stay one file with no dependencies, and it is the wrong shape for a
+that has to stay free of dependencies, and it is the wrong shape for a
 40 MB bundle. `unbuned` instead ships a single-pass lexer: it scans for the
 constructs that change layout (strings, template literals, comments, regular
 expressions, operators, brackets) and copies everything between them through
@@ -367,6 +382,132 @@ is a register machine whose opcodes, register allocation and calling convention
 are undocumented and change between releases, so reconstructing source from it
 is a compiler backend rather than a parser. The blobs are written in a form a
 disassembler can work from, but no disassembler is bundled.
+
+## AOT Executables
+
+`bun build --compile --aot` goes one step further than bytecode: Bun compiles
+every JavaScript function to native machine code ahead of time and ships an
+AOT image (`BUNAOT01`) instead of the bundle. There is no JavaScript left to
+extract, so a plain extractor finds nothing. Claude Code is built this way.
+
+`unbuned` recognizes these executables on its own. `--inspect` reports what
+is inside the image:
+
+```text
+Container: pe (.bundata section, 236554277 bytes at offset 91975680)
+AOT image: BUNAOT01 format 6, 229605376 bytes at offset 91992064 (found by graph pointer)
+Machine code: 169685108 bytes at image offset 59916288
+Compiled functions: 326579
+Strings: 113330 identifiers, 62544 string words, 79541 coded texts
+Flags: IsObfuscated, AdmitsUnknownJavaScript, LoadsModulesByName, ...
+Obfuscated: function names and source positions are left out of the image
+```
+
+A plain run writes the image's tables to `output/<name>/`: `image.json`,
+`identifiers.json`, `strings.json`, `string-constants.json`, and a plain
+`strings.txt` of every string the program contains.
+
+### Lifting to JavaScript
+
+`--lift` turns the machine code back into JavaScript:
+
+```bash
+python unbuned.py claude.exe --lift                                   # everything, one worker per CPU
+python unbuned.py claude.exe --lift -j 4                              # fewer workers, less memory
+python unbuned.py claude.exe --lift --lift-first 0 --lift-count 2000  # quick sample
+```
+
+```text
+Lifted 326579 units in 564.1s, 0 failed: output/claude/functions
+```
+
+The output is grouped by source module:
+
+```text
+output/<name>/functions/modules/       one file per source module, under its recorded path
+output/<name>/functions/unplaced/      the few functions no module claims, in code order
+output/<name>/functions/runtime.js     what the names the lifter invents mean
+output/<name>/functions.json           every unit: file, FunctionID, name, what it creates and calls
+output/<name>/stubs.cache              analysis cache that makes the next run faster
+```
+
+Modules keep the paths the bundler recorded, such as
+`modules/src/entrypoints/cli.js`; bundler chunks keep their hashed names,
+such as `modules/chunk-pq6ypxep.js`.
+
+### What the lifter recovers
+
+- **Control flow:** `if`/`else`, loops with `break` and `continue`, early
+  returns, ternaries, and `&&` / `||` chains instead of jumps
+- **Engine calls:** property reads and writes, method calls, `new`, element
+  access, `Map` and `Set` methods, string comparisons such as
+  `x === "literal"`, and type checks such as `typeof x === "string"`
+- **Constants:** strings, numbers, booleans, `null` and `undefined`, object and
+  array literals, and closures
+- **Names:** function names the image records, class member names, names the
+  program stores closures under, module variable names, and local names
+  inferred from use (`error` in a `catch`, `i` for a loop counter, `result`
+  for a returned value, a property name for its value)
+- **Modules:** each function is placed in the source module it came from,
+  using the module records in the image
+
+### How lifting works
+
+1. **Find the image** inside the PE, ELF or Mach-O container and detect the
+   CPU architecture.
+2. **Read the tables:** functions, modules, classes and object layouts,
+   strings, call sites and the shared engine stubs.
+3. **Decode the machine code** with the built-in x86-64 and ARM64 decoders.
+4. **Classify the engine stubs** every function calls, once per image, and
+   cache the result in `stubs.cache`.
+5. **Lift each function:** build its control-flow graph, prune the engine's
+   slow paths, follow registers and memory symbolically, and turn stub calls
+   into the JavaScript operations they implement.
+6. **Structure the code** into nested blocks and loops, copying small shared
+   tails where that avoids a jump.
+7. **Clean up:** fold temporaries, drop dead values, and rewrite branches
+   into ternaries and `&&` / `||`.
+8. **Name and place:** choose function and variable names, then write one
+   file per source module.
+
+Functions are lifted in parallel worker processes.
+
+### Speed and memory
+
+A full lift is not instant. Claude Code has about 326,000 compiled functions,
+and a full lift takes about 10 minutes on a 16-thread desktop CPU. Speed is
+improving with each release. Each worker process holds its own copy of the
+image tables, roughly 600 MB, so `-j` trades speed for memory: `-j 4` needs
+a few GB, while the default of one worker per CPU is fastest. The first run
+on an image also builds `stubs.cache`; later runs into the same output
+directory reuse it.
+
+### Reading the output
+
+The result is a reading aid, not source you can run:
+
+- Functions without a recorded name are called `f<FunctionID>`, and a value
+  several paths merge is called after the register that held it, such as
+  `r_rax`
+- An engine operation the lifter does not render yet stays as a call such as
+  `__GetByIdAndCache()`, named after the engine's operation
+- Engine state appears as `$instance.<name>`, and engine type checks as
+  helpers such as `$hasJSType(x, "ArrayType")`; `runtime.js` explains them
+- Control flow that cannot be placed as structured code is marked with a
+  `/* goto L<address> */` comment
+- Fields whose name the image does not record are written by offset, such as
+  `object._18`
+
+### AOT limits
+
+- Image format 6 is supported. Newer formats (Bun 1.5 writes format 8) are not
+  read yet
+- Obfuscated builds leave out most function names and all source positions,
+  so most functions keep a numbered name
+- Some jumps remain as `goto` comments, mostly in a few very large functions
+- ARM64 output does not name object fields yet; x86-64 output does
+- Lifted output of software you do not own is still that software's code; see
+  [Ethical Use](#ethical-use)
 
 ## Embedded Assets
 
@@ -747,10 +888,12 @@ If you want to judge the extractor on something you know, compile a small app wi
 
 ## How It Works
 
-`unbuned` uses a multi-stage extraction process:
+`unbuned` uses a multi-stage extraction process for regular Bun executables
+(AOT executables go through the lifter instead; see
+[How lifting works](#how-lifting-works)):
 
 1. **Format Detection:** detect the executable container and choose the best extraction path.
-2. **Section Discovery:** locate `.bun` in PE and ELF files, or `__BUN,__bun` in Mach-O files.
+2. **Section Discovery:** locate `.bun` in PE and ELF files, or `__BUN,__bun` in Mach-O files (`.bundata` and `__BUN,__bun_data` in AOT builds).
 3. **Universal Slice Selection:** pick an architecture from a FAT Mach-O, or the first one.
 4. **Magic-Byte Fallback:** search for the Bun bundle marker when section metadata is not enough.
 5. **JavaScript Marker Detection:** find the `// @bun` marker that denotes the bundle start.
@@ -850,6 +993,10 @@ control characters, the boundary can land a few bytes early.
 
 - Python 3.6 or higher
 - No external dependencies
+- Optional: `zstandard`, to unpack the Zstandard-compressed files some bundles
+  embed; without it those files are kept compressed
+- For the test suite only: `pytest`, and `capstone` to cross-check the
+  instruction decoders (those checks are skipped when it is missing)
 
 ---
 
@@ -878,7 +1025,7 @@ control characters, the boundary can land a few bytes early.
   large programs: a full lift of Claude Code, about 326,000 compiled
   functions, can take 10 minutes or more. Speed is improving with each
   release; use `--lift-count` for a quick sample and `-j` to choose the
-  number of worker processes
+  number of worker processes. See [AOT limits](#aot-limits) for the rest
 - The end of the JavaScript region is found statistically and then snapped to
   a code-unit boundary, so it can still land a few bytes early when a bundle
   ends on a run of control characters
@@ -909,6 +1056,8 @@ Bug reports, PRs, and extraction results are all useful.
 ## Ethical Use
 
 This tool is meant for legitimate reverse engineering, malware analysis, security research, learning, and recovery work. Respect licenses, contracts, and local law. Use it responsibly.
+
+Extracted or lifted code still belongs to whoever wrote the program. Analyze software you are allowed to analyze, and do not redistribute what you recover from software you do not own.
 
 ---
 
