@@ -10,6 +10,7 @@ register receiving the result and a JavaScript form of the operation.
 from ..x86 import Memory
 from .ir import Call, Function, Literal, Member, Name, Raw, Return
 from .leaf_meaning import LeafMeaning, leaf_reads
+from .regexps import RegExpCalls
 from .signatures import signature_of
 from .templates import build, method_name, static_name
 from .values import as_value
@@ -39,6 +40,7 @@ class Semantics(object):
         """
         self.context = context
         self.leaves = LeafMeaning(self)
+        self.regexps = RegExpCalls(context)
 
     def memory(self, lifter, memory, state):
         """
@@ -333,6 +335,13 @@ class Semantics(object):
         Returns:
             Statement: For a tail jump, the statement ending the path; else None.
         """
+        regexp = self.regexps.expression(offset, state, as_value)
+        if regexp is not None:
+            if tail:
+                return Return(regexp)
+            state.clobber(CALL_RESULT_REGISTERS)
+            lifter.bind(regexp, state, out, 'rax')
+            return None
         if offset not in self.context.stubs.listed:
             handled = self.leaves.call(lifter, offset, state, out, tail)
             if handled is not None:
