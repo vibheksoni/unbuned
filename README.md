@@ -874,6 +874,11 @@ control characters, the boundary can land a few bytes early.
 - Very long single tokens, and huge or deeply nested template interpolations,
   stay on one line
 - JSC bytecode is dumped raw, not decompiled
+- Lifting a Bun AOT executable back to JavaScript (`--lift`) takes time on
+  large programs: a full lift of Claude Code, about 326,000 compiled
+  functions, can take 10 minutes or more. Speed is improving with each
+  release; use `--lift-count` for a quick sample and `-j` to choose the
+  number of worker processes
 - The end of the JavaScript region is found statistically and then snapped to
   a code-unit boundary, so it can still land a few bytes early when a bundle
   ends on a run of control characters
@@ -912,6 +917,21 @@ This tool is meant for legitimate reverse engineering, malware analysis, securit
 - [asar](https://github.com/electron/asar) - Extract Electron `app.asar` archives
 - [pkg](https://github.com/vercel/pkg) - Package Node.js apps into executables
 - [nexe](https://github.com/nexe/nexe) - Create standalone Node.js executables
+
+---
+
+## Acknowledgements
+
+The AOT reader and lifter are written from scratch, but these projects and papers helped along the way:
+
+- [Bun](https://github.com/oven-sh/bun) and [WebKit](https://github.com/WebKit/WebKit) - the sources that define the AOT image format and the engine's object layouts
+- [ida-bun-aot-loader](https://github.com/19h/ida-bun-aot-loader) by [19h](https://github.com/19h) - a useful cross-check while reading parts of the image format
+- [zword](https://github.com/sai2fast/zword) - ideas for control-flow structuring and output cleanup
+- [angr](https://github.com/angr/angr) and the SAILR paper ("Ahoy SAILR! There is No Need to DREAM of C", USENIX Security 2024) - goto removal by duplicating shared code
+- "No More Gotos" (Yakdan et al., NDSS 2015) - condition-based structuring
+- [Ghidra](https://github.com/NationalSecurityAgency/ghidra) and [RetDec](https://github.com/avast/retdec) - variable merging and readable naming
+- [wakaru](https://github.com/pionxzh/wakaru) and [webcrack](https://github.com/j4k0xb/webcrack) - rule-based renaming of JavaScript
+- [capstone](https://github.com/capstone-engine/capstone) - used by the test suite to check our x86-64 and ARM64 decoders
 
 ---
 

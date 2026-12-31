@@ -26,14 +26,16 @@ import argparse
 import collections
 import json
 import mmap
-import os
 import re
 import struct
 import sys
 from pathlib import Path
 
 import bunaot
+from bunaot.architecture import ARM64, X86_64, detect_architecture
+from bunaot.lift.program import lift_program
 
+LIFTABLE_ARCHITECTURES = (X86_64, ARM64)
 BUN_MAGIC = b'\xe5\x02\x80\x01'
 BUN_TRAILER = b'\n---- Bun! ----\n'
 
@@ -69,6 +71,7 @@ PE_DATA_SECTION_NAME = '.bundata'
 BUN_AOT_MAGIC = b'BUNAOT01'
 MACHO_SEGMENT_NAME = '__BUN'
 MACHO_SECTION_NAME = '__bun'
+MACHO_DATA_SECTION_NAME = '__bun_data'
 ELF_SECTION_NAME = '.bun'
 
 BUN_MARKER = b'// @bun'
@@ -998,6 +1001,11 @@ def find_macho_bun_section(data):
     """
     Locate `__BUN,__bun` in a thin Mach-O executable.
 
+    Builds made with AOT split the module graph instead: `__BUN,__bun_data`
+    opens with the graph's u64 length header and the graph runs on through the
+    `__BUN_CODE` and `__BUN_DATA` segments that follow it in the file, so the
+    size comes from that header.
+
     Args:
         data (bytes|mmap): Raw executable data.
 
@@ -1032,6 +1040,7 @@ def find_macho_bun_section(data):
     if commands_end > len(data):
         return None, None, "Error: Invalid Mach-O load commands"
 
+    split_graph = None
     for _ in range(ncmds):
         if command_offset + 8 > len(data):
             return None, None, "Error: Invalid Mach-O load command"
@@ -1080,7 +1089,15 @@ def find_macho_bun_section(data):
 
                 return file_offset, size, None
 
+            if split_graph is None and sectname == MACHO_DATA_SECTION_NAME and segname == MACHO_SEGMENT_NAME and file_offset + 8 <= len(data):
+                graph_length = struct.unpack('<Q', data[file_offset:file_offset+8])[0]
+                if 0 < graph_length and file_offset + 8 + graph_length <= len(data):
+                    split_graph = (file_offset, 8 + graph_length)
+
         command_offset += cmdsize
+
+    if split_graph is not None:
+        return split_graph[0], split_graph[1], None
 
     return None, None, "Error: Could not find __BUN,__bun section in Mach-O executable"
 
@@ -3663,13 +3680,15 @@ def describe(extraction):
     return "\n".join(lines)
 
 
-def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=False, as_json=False):
+def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=False, as_json=False,
+                  lift=False, lift_first=0, lift_count=None, jobs=None):
     """
     Read an executable built with `bun build --compile --aot`.
 
     Such an executable embeds a `BUNAOT01` image of native code instead of
     JavaScript, so its strings, identifiers and string constants are decoded
-    and written instead of a bundle.
+    and written instead of a bundle. With `lift`, the compiled functions are
+    also lifted back to JavaScript.
 
     Args:
         exe_path (str|Path): Path to the executable.
@@ -3679,6 +3698,10 @@ def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=
         quiet (bool): Suppress progress output.
         inspect (bool): Report on the image without writing any files.
         as_json (bool): Emit the inspection report as JSON.
+        lift (bool): Lift the compiled functions to JavaScript.
+        lift_first (int): First unit to lift.
+        lift_count (int|None): Number of units to lift, all from `lift_first` when None.
+        jobs (int|None): Worker processes for lifting, one per CPU when None.
 
     Returns:
         bool|None: None when the executable holds no AOT image, else whether
@@ -3716,15 +3739,56 @@ def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=
             print("Extracted AOT image tables: {}".format(Path(output_dir)))
             print(bunaot.describe_image(image, location, section, len(data)))
             print("Wrote: {} files".format(len(written)))
-        return True
+        architecture = detect_architecture(data, cputype)
     finally:
         close()
+    if not lift:
+        return True
+    return lift_aot_image(exe_path, location.offset, output_dir, architecture, lift_first, lift_count, jobs, quiet)
+
+
+def lift_aot_image(exe_path, image_offset, output_dir, architecture, first, count, jobs, quiet):
+    """
+    Lift the compiled functions of an AOT image to JavaScript files.
+
+    Args:
+        exe_path (Path): Path to the executable.
+        image_offset (int): File offset of the image.
+        output_dir (str|Path): Destination directory.
+        architecture (str|None): Instruction set of the executable.
+        first (int): First unit to lift.
+        count (int|None): Number of units, all from `first` when None.
+        jobs (int|None): Worker processes, one per CPU when None.
+        quiet (bool): Suppress progress output.
+
+    Returns:
+        bool: Whether lifting ran.
+    """
+    if architecture not in LIFTABLE_ARCHITECTURES:
+        print("Error: Lifting {} code is not supported yet".format(architecture or 'this processor\'s'))
+        return False
+
+    def report(done, total):
+        """
+        Print lifting progress.
+
+        Args:
+            done (int): Units lifted so far.
+            total (int): Units to lift.
+        """
+        print("Lifted {}/{} units".format(done, total), flush=True)
+
+    summary = lift_program(str(exe_path), image_offset, str(output_dir), first, count, jobs, None if quiet else report)
+    if not quiet:
+        print("Lifted {} units in {}s, {} failed: {}".format(
+            summary['units'], summary['seconds'], summary['failures'], Path(output_dir) / 'functions'))
+    return True
 
 
 def extract_bun_js(exe_path, output_dir=None, split_modules=False, dump_bytecode_blob=False,
                    dump_assets=False, dump_sources=False, chunk_size=1000, threshold=0.3,
                    cputype=None, skip_existing=False, quiet=False, format_js=False,
-                   indent=2, wrap_at=0):
+                   indent=2, wrap_at=0, lift=False, lift_first=0, lift_count=None, jobs=None):
     """
     Extract JavaScript from a Bun-compiled executable and write it to disk.
 
@@ -3745,12 +3809,17 @@ def extract_bun_js(exe_path, output_dir=None, split_modules=False, dump_bytecode
         format_js (bool): Reformat the JavaScript for reading.
         indent (int): Spaces per indentation level.
         wrap_at (int): Soft wrap width for argument lists, 0 disables wrapping.
+        lift (bool): Lift the functions of an AOT image to JavaScript.
+        lift_first (int): First AOT unit to lift.
+        lift_count (int|None): Number of AOT units to lift, all when None.
+        jobs (int|None): Worker processes for lifting, one per CPU when None.
 
     Returns:
         bool: True if extraction succeeded, False otherwise.
     """
     exe_path = Path(exe_path)
-    aot_result = run_aot_image(exe_path, output_dir, cputype, quiet)
+    aot_result = run_aot_image(exe_path, output_dir, cputype, quiet, lift=lift, lift_first=lift_first,
+                               lift_count=lift_count, jobs=jobs)
     if aot_result is not None:
         return aot_result
 
@@ -3845,6 +3914,11 @@ def build_parser():
                         help='Non-text ratio that marks the end of JavaScript (default: 0.3)')
     parser.add_argument('--skip-existing', action='store_true',
                         help='Do not overwrite an existing output file')
+    parser.add_argument('--lift', action='store_true',
+                        help='Lift the compiled functions of an AOT image back to JavaScript')
+    parser.add_argument('--lift-first', type=int, default=0, help='First AOT unit to lift (default: 0)')
+    parser.add_argument('--lift-count', type=int, help='Number of AOT units to lift (default: all)')
+    parser.add_argument('-j', '--jobs', type=int, help='Worker processes for lifting (default: one per CPU)')
     parser.add_argument('-q', '--quiet', action='store_true', help='Suppress progress output')
     return parser
 
@@ -3894,6 +3968,10 @@ def main(argv=None):
         format_js=args.format_js,
         indent=args.indent,
         wrap_at=args.wrap_at,
+        lift=args.lift,
+        lift_first=args.lift_first,
+        lift_count=args.lift_count,
+        jobs=args.jobs,
     )
     return 0 if ok else 1
 

@@ -89,6 +89,7 @@ class ImageText(object):
         """
         numbers = image.header.numbers
         self.end_of_identifiers = numbers.end_of_identifiers
+        self._identifier_entries = None
         strings = image.section('Strings')
         self.words = unpack_words(strings, numbers.number_of_string_words)
         self.coded = CodedTexts(strings[numbers.number_of_string_words * 4:], numbers.number_of_coded_texts)
@@ -276,6 +277,17 @@ class ImageText(object):
         for number in range(self.number_of_strings):
             word = self.word_of(number)
             yield StringEntry(number, self.kind_of_word(word), self.view(word))
+
+    def identifier_entries(self):
+        """
+        Every identifier of the image, read once and then kept.
+
+        Returns:
+            list: IdentifierEntry per identifier number, in order.
+        """
+        if self._identifier_entries is None:
+            self._identifier_entries = list(self.identifiers())
+        return self._identifier_entries
 
     def identifiers(self):
         """
