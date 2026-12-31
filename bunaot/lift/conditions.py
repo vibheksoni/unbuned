@@ -104,4 +104,9 @@ def condition_of(flags, mnemonic):
             return Unary('!', left)
         if code in ('ne', 'nz'):
             return left
+    if setter == 'zero-condition':
+        if code in ('e', 'z'):
+            return left
+        if code in ('ne', 'nz'):
+            return Unary('!', left)
     return None

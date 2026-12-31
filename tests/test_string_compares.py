@@ -4,6 +4,9 @@ import unittest
 
 import bunaot
 import unbuned
+from bunaot.lift.conditions import condition_of
+from bunaot.lift.ir import Block, Name
+from bunaot.lift.state import MachineState
 from bunaot.lift.string_compares import (
     Contract,
     StringCompares,
@@ -343,6 +346,51 @@ class FakeLeaves(object):
         """
         self.code = code
 
+
+
+class FakeLeaf(object):
+    """
+    Classification of a comparison entry for the call tests.
+    """
+
+    def __init__(self, operation):
+        """
+        Hold the operation the entry calls first.
+
+        Args:
+            operation (str): Runtime operation name.
+        """
+        self.details = {'operation': operation}
+
+
+class FlagAnswerTests(unittest.TestCase):
+    """
+    Comparisons by characters answer in the flags alone and keep rax.
+    """
+
+    def setUp(self):
+        """
+        Make a builder whose entry is known to compare by characters, with the subject in r9.
+        """
+        self.builder = StringCompares(FakeContext(b'xx' + RECORDING.encode('latin-1') + b'yy'))
+        self.builder.contracts[(CHARACTERS_ENTRY, 'StringEqualsCharacters')] = Contract('characters', 9, 'r9')
+        self.state = MachineState({'rax': Name('door'), 'r9': Name('code'), 'rdi': 2})
+        self.out = Block()
+        self.builder.call(None, CHARACTERS_ENTRY, FakeLeaf('StringEqualsCharacters'), self.state, self.out, False)
+
+    def test_rax_keeps_its_value(self):
+        """
+        The comparison does not write rax, so the value the caller kept there survives.
+        """
+        self.assertEqual(self.state.get('rax').render(0), 'door')
+        self.assertEqual(self.out.statements, [])
+
+    def test_zero_flag_means_equal(self):
+        """
+        A jump on zero is taken when the strings are equal, and on not zero when they differ.
+        """
+        self.assertEqual(condition_of(self.state.flags, 'je').render(0), 'code === "recording"')
+        self.assertEqual(condition_of(self.state.flags, 'jne').render(0), '!(code === "recording")')
 
 if __name__ == '__main__':
     unittest.main()

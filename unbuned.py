@@ -3740,10 +3740,18 @@ def run_aot_image(exe_path, output_dir=None, cputype=None, quiet=False, inspect=
             print(bunaot.describe_image(image, location, section, len(data)))
             print("Wrote: {} files".format(len(written)))
         architecture = detect_architecture(data, cputype)
+        format_version = image.format_version
+        supported = image.is_supported_version
     finally:
         close()
     if not lift:
         return True
+    if not supported:
+        print("Error: Cannot lift AOT image format {}; --lift supports format {} only. "
+              "The image tables were still written to {}.".format(
+                  format_version, ', '.join(str(version) for version in sorted(bunaot.SUPPORTED_FORMAT_VERSIONS)),
+                  Path(output_dir)))
+        return False
     return lift_aot_image(exe_path, location.offset, output_dir, architecture, lift_first, lift_count, jobs, quiet)
 
 

@@ -18,11 +18,12 @@ import unbuned
 from bunaot.architecture import ARM64, X86_64, detect_architecture
 from bunaot.lift.cleanup import clean
 from bunaot.lift.context import ProgramContext
-from bunaot.lift.function_lifter import FunctionLifter, compressed_value, render_function
+from bunaot.lift.function_lifter import FunctionLifter, UnitLifter, compressed_value, render_function
 from bunaot.lift.idioms import rewrite
 from bunaot.lift.ir import Assign, Binary, Block, Call, Declare, Do, If, Literal, Member, Name, Raw, Return, Throw, Unary
 from bunaot.lift.leaf_meaning import stub_operation
 from bunaot.lift.semantics import Semantics, simplify
+from bunaot.lift.state import MachineState
 from bunaot.lift.templates import build, method_name, static_name
 from bunaot.lift.values import as_number, as_value, boxed_constant
 from bunaot.x86 import Memory
@@ -268,6 +269,61 @@ class StubOperationTests(unittest.TestCase):
         self.assertIsNone(stub_operation('BarrierSlow_DidCreateFieldAt@d192c'))
         self.assertIsNone(stub_operation('HandleException@46'))
 
+
+
+class FakeTemporaries(object):
+    """
+    Hands out temporary names for the store tests.
+    """
+
+    def __init__(self):
+        """
+        Start the count.
+        """
+        self.count = 0
+
+    def temporary(self):
+        """
+        Name a new temporary.
+
+        Returns:
+            str: The name.
+        """
+        self.count += 1
+        return 't{}'.format(self.count)
+
+
+class StoreTests(unittest.TestCase):
+    """
+    Values that read a field are kept before the field is written.
+    """
+
+    def test_read_modify_write_keeps_the_new_value(self):
+        """
+        The incremented value is declared before the write, so later uses read
+        the temporary and not the field the write changed.
+        """
+        place = Member(Name('a0'), '_18')
+        increment = Binary('+', Member(Name('a0'), '_18'), Literal(1))
+        state = MachineState({'rdx': increment, 'rcx': Name('x')})
+        out = Block()
+        value = UnitLifter.settle_reads(FakeTemporaries(), place, increment, state, out)
+        self.assertEqual(render(out), 'const t1 = a0._18 + 1;')
+        self.assertEqual(value.render(0), 't1')
+        self.assertEqual(state.get('rdx').render(0), 't1')
+        self.assertEqual(state.get('rcx').render(0), 'x')
+
+    def test_values_that_do_not_read_the_field_stay(self):
+        """
+        A value that reads another field is left in place.
+        """
+        place = Member(Name('a0'), '_18')
+        other = Binary('+', Member(Name('a0'), '_20'), Literal(1))
+        state = MachineState({'rdx': other})
+        out = Block()
+        value = UnitLifter.settle_reads(FakeTemporaries(), place, other, state, out)
+        self.assertEqual(out.statements, [])
+        self.assertIs(value, other)
 
 class ArchitectureTests(unittest.TestCase):
     """

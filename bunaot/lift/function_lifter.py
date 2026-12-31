@@ -17,7 +17,8 @@ from .cleanup import clean
 from .idioms import rewrite
 from .conditions import condition_of
 from .ir import (
-    Assign, Binary, Block, Call, Conditional, Declare, Do, Function, If, Literal, Member, Name, Raw, ReferenceStyle, Return, Throw,
+    Assign, Binary, Block, Call, Conditional, Declare, Do, Function, If, Literal, Member, Name, Node, Raw, ReferenceStyle, Return,
+    Throw,
     placeholder_of,
 )
 from .local_names import rename_locals
@@ -150,6 +151,7 @@ class UnitLifter(object):
         self.temporaries = 0
         self.exit_states = {}
         self.current_address = unit.start
+        self.made_here = 0
         self.field_names = self.semantics.field_names(self) if hasattr(self.semantics, 'field_names') else {}
         self.skipped = self.semantics.slow_edges(self) if hasattr(self.semantics, 'slow_edges') else set()
         self.successors = {start: tuple(target for target in block.successors if (start, target) not in self.skipped) for start, block in self.flow.blocks.items()}
@@ -444,11 +446,13 @@ class UnitLifter(object):
         Returns:
             str: The name.
         """
-        name = self.temporary_names.get(self.current_address)
+        key = (self.current_address, self.made_here)
+        self.made_here += 1
+        name = self.temporary_names.get(key)
         if name is None:
             self.temporaries += 1
             name = 't{}'.format(self.temporaries)
-            self.temporary_names[self.current_address] = name
+            self.temporary_names[key] = name
         return name
 
     def lift_block(self, start):
@@ -471,6 +475,7 @@ class UnitLifter(object):
         self.stale = False
         for instruction in block.instructions:
             self.current_address = instruction.address
+            self.made_here = 0
             result = self.step(instruction, state, out)
             if result is not None:
                 kind, value = result
@@ -595,7 +600,41 @@ class UnitLifter(object):
         if isinstance(place, (Member, Name)):
             if isinstance(place, Member):
                 place.pure = False
+                value = self.settle_reads(place, value, state, out)
             out.statements.append(Do(Assign(place, as_value(compressed_value(value, memory)))))
+
+    def settle_reads(self, place, value, state, out):
+        """
+        Bind the values that read a field to temporaries before the field is written.
+
+        A register or stack slot can still hold an expression that reads the
+        field, such as the old value in a read-modify-write. Printing that
+        expression after the write would read the new value, so each one is
+        declared first and the register or slot takes the temporary instead.
+
+        Args:
+            place (Member): The field about to be written.
+            value (object): The value being written.
+            state (MachineState): State, updated in place.
+            out (Block): Statements being emitted.
+
+        Returns:
+            object: The value to write, a temporary when it read the field.
+        """
+        key = place.text()
+        settled = {}
+        for table in (state.registers, state.slots):
+            for name, held in list(table.items()):
+                if not isinstance(held, Node) or isinstance(held, (Name, Literal)):
+                    continue
+                if id(held) not in settled:
+                    if key not in held.text():
+                        continue
+                    temporary = self.temporary()
+                    out.statements.append(Declare(temporary, held))
+                    settled[id(held)] = Name(temporary)
+                table[name] = settled[id(held)]
+        return settled.get(id(value), value)
 
     def bind(self, expression, state, out, register='rax'):
         """

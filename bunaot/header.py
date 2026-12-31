@@ -27,6 +27,7 @@ from .layout import (
     SECTIONS_OFFSET,
     STRING_HEADER_SIZE,
     STRING_RECORD_SIZE,
+    SUPPORTED_FORMAT_VERSIONS,
 )
 
 SectionRange = collections.namedtuple('SectionRange', ['offset', 'size'])
@@ -158,7 +159,8 @@ def read_number_ranges(data, offset, version, sections, first_section):
         numbers = NumberRanges(*struct.unpack_from('<7I', data, offset + place))
         if number_ranges_fit(numbers, sections):
             return numbers, place
-    raise ImageError('the header holds no number ranges that fit its sections')
+    raise ImageError('the header of format {} holds no number ranges that fit its sections; supported formats: {}'.format(
+        version, ', '.join(str(known_version) for known_version in sorted(SUPPORTED_FORMAT_VERSIONS))))
 
 
 def parse_header(data, offset=0):

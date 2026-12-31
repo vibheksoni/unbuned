@@ -6,8 +6,9 @@ of two strings held in their cells, and the equality of a value with a text
 that the caller passes. The first two read their operands in the registers
 their bodies start with. The third takes the subject in rax, or in r9 when
 the entry is reached after the move into r9, and either the text packed into
-r10 or the place of the text in the image in rdi. Each answers in the flags
-and in rax, with the flags true when the values are equal.
+r10 or the place of the text in the image in rdi. The first two answer in rax
+and in the flags. The third answers in the flags alone, with the zero flag set
+when the values are equal, and leaves rax as it was.
 
 A body is recognized from its first instructions, which the engine writes in
 a fixed order: `cmp rax, rsi` followed by `je` opens the strict equality,
@@ -51,6 +52,7 @@ TEXT_SUBJECTS = {
     'cell_r9': 'r9',
     'fiber_r9': 'r9',
 }
+FLAG_FORMS = frozenset(('literal', 'characters'))
 
 Contract = collections.namedtuple('Contract', ['form', 'length', 'subject'])
 
@@ -333,6 +335,12 @@ class StringCompares(object):
         expression = self.expression(contract, state)
         if expression is None:
             return None
+        if contract.form in FLAG_FORMS:
+            if tail:
+                return None
+            state.clobber(STUB_SCRATCH)
+            state.flags = ('zero-condition', expression, None)
+            return (None,)
         handled = meaning.produce(expression, 'rax', state, out, tail, clobbers=STUB_SCRATCH)
         if not tail:
             state.flags = ('test-condition', state.get('rax'), None)
