@@ -36,7 +36,7 @@ DEEP_STACK_BYTES = 128 << 20
 DEEP_RECURSION_LIMIT = 60000
 OFFSETS_PER_TASK = 64
 STUB_CACHE_NAME = 'stubs.cache'
-STUB_CACHE_VERSION = 1
+STUB_CACHE_VERSION = 2
 FINGERPRINT_BYTES = 1 << 20
 WORKER_STATE = {}
 NO_FACTS = {'creates': [], 'calls': [], 'hints': []}
@@ -206,7 +206,7 @@ def prepare_stubs(pool, ranges, known=frozenset()):
     for found in pool.imap_unordered(targets_of_range, ranges):
         targets |= found
     ordered = sorted(targets - set(known))
-    tasks = [ordered[place::max(1, len(ordered) // OFFSETS_PER_TASK)] for place in range(max(1, len(ordered) // OFFSETS_PER_TASK))]
+    tasks = [ordered[place:place + OFFSETS_PER_TASK] for place in range(0, len(ordered), OFFSETS_PER_TASK)]
     described = {}
     classified = {}
     for part_described, part_classified in pool.imap_unordered(analyze_offsets, tasks):

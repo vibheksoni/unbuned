@@ -107,6 +107,7 @@ def classify_at(code, entry=0):
     leaves.layout = FakeLayout()
     leaves.cache = {}
     leaves.bodies = {}
+    leaves.summaries = {}
     return leaves.classify(entry)
 
 
@@ -225,6 +226,7 @@ class StructuralBodyTests(unittest.TestCase):
         leaves.layout = FakeLayout()
         leaves.cache = {}
         leaves.bodies = {}
+        leaves.summaries = {}
         meaning = leaves.classify(0)
         self.assertEqual(meaning.kind, 'move_then')
         self.assertEqual(meaning.inputs, {'value': 'rbx'})
@@ -261,6 +263,7 @@ class CoverageTests(unittest.TestCase):
         leaves.layout = FakeLayout()
         leaves.cache = {}
         leaves.bodies = {}
+        leaves.summaries = {}
         length = len(TRUTHINESS_CODE)
         totals = leaves.coverage({0: 5, length: 3, length + len(STRING_CONSTANT_CODE): 2})
         self.assertEqual(totals.get('value_is_truthy'), 5)

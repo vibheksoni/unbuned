@@ -69,6 +69,7 @@ class StubMap(object):
             self.listed.setdefault(offset, key.name())
         self.listed_offsets = sorted(self.listed_keys)
         self.cache = {}
+        self.decoded = {}
 
     def is_shared(self, offset):
         """
@@ -239,15 +240,24 @@ class StubMap(object):
         Args:
             start (int): Code offset to start at.
 
+        Instructions are decoded once per offset and kept, since many entries
+        lead into the same shared code.
+
         Yields:
             Instruction: Each instruction until shared code ends or decoding fails.
         """
         offset = start
         end = min(start + MAX_BODY_BYTES, self.end_of_shared_code)
+        decoded = self.decoded
         while offset < end:
-            try:
-                instruction = decode(self.code, offset, offset)
-            except DecodeError:
+            instruction = decoded.get(offset, False)
+            if instruction is False:
+                try:
+                    instruction = decode(self.code, offset, offset)
+                except (DecodeError, IndexError):
+                    instruction = None
+                decoded[offset] = instruction
+            if instruction is None:
                 return
             yield instruction
             offset += instruction.size

@@ -8,15 +8,22 @@ shared targets that units call or jump to, then analyzes each target once;
 the results seed the caches of the workers that lift.
 """
 
-from ..x86 import DecodeError, decode
-from .leaf_meaning import HELPER_KINDS
+import re
 
 MAX_UNIT_BYTES = 1 << 20
+BRANCH_OPCODES = re.compile(b'[\xe8\xe9]|\x0f[\x80-\x8f]')
+REL32_SIZE = 4
 
 
 def shared_targets(context, first, end):
     """
     Shared code offsets that the units in a range call or jump to.
+
+    A unit reaches shared code with a rel32 `call`, `jmp` or `jcc`, so
+    instead of decoding every instruction the bytes are searched for those
+    opcodes and each rel32 after one is followed. Every real target is found;
+    the rare match inside another instruction that also lands in shared code
+    only adds an entry that is analyzed and never used.
 
     Args:
         context (ProgramContext): The program's tables.
@@ -27,20 +34,18 @@ def shared_targets(context, first, end):
         set: Code offsets of shared entries.
     """
     code = context.code
-    stubs = context.stubs
+    is_shared = context.stubs.is_shared
+    limit = len(code) - REL32_SIZE
     found = set()
     for unit in context.functions.units[first:end]:
-        position = unit.start
         stop = min(unit.end, unit.start + MAX_UNIT_BYTES)
-        while position < stop:
-            try:
-                instruction = decode(code, position, position)
-            except DecodeError:
-                position += 1
+        for match in BRANCH_OPCODES.finditer(code, unit.start, stop):
+            at = match.end()
+            if at > limit:
                 continue
-            position += instruction.size
-            if (instruction.is_call or instruction.is_jump) and instruction.target is not None and stubs.is_shared(instruction.target):
-                found.add(instruction.target)
+            target = at + REL32_SIZE + int.from_bytes(code[at:at + REL32_SIZE], 'little', signed=True)
+            if is_shared(target):
+                found.add(target)
     return found
 
 
@@ -53,7 +58,10 @@ def analyze(context, offsets):
         offsets (list): Code offsets of shared entries.
 
     Returns:
-        tuple: (stub descriptions of unlisted entries whose operation the stub map must name, leaf classifications), both keyed by offset.
+        tuple: (stub descriptions of every unlisted entry, leaf classifications), both keyed by offset.
+
+    Every unlisted entry is described here, once, so that workers lifting
+    units never describe the same entry again on their own.
     """
     described = {}
     classified = {}
@@ -64,11 +72,7 @@ def analyze(context, offsets):
             classified[offset] = context.leaves.classify(offset)
         except Exception:
             classified[offset] = None
-        body = classified[offset]
-        while body is not None and body.kind == 'move_then':
-            body = body.details.get('body')
-        if body is None or body.kind in HELPER_KINDS:
-            described[offset] = context.stubs.describe(offset)
+        described[offset] = context.stubs.describe(offset)
     return described, classified
 
 

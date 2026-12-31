@@ -32,6 +32,7 @@ OFFSET_OF_TYPE_BYTE = 5
 SLIM_CLOSURE_BYTES = frozenset(range(0x40, 0x80))
 COMPILED_OBJECT_BYTES = frozenset(range(0x80, 0x100))
 BARRIER_LOOKBACK = 8
+BYTE_SPLITS = {}
 CELL_SAMPLE = 0x00007F0000001000
 STACK_SAMPLE = 0x00007F0000000000
 INT32_SAMPLE = 0xFFFE000000000005
@@ -486,7 +487,11 @@ def _byte_split(mnemonic, condition, immediate):
         immediate (int): The compared immediate, a byte.
 
     Returns:
-        tuple: (set of values that take the jump, set of values that fall through).
+        tuple: (frozenset of values that take the jump, frozenset of values that fall through), computed once per key.
     """
-    taken = {value for value in range(256) if flags_taken(mnemonic, condition, value, immediate, 8)}
-    return taken, set(range(256)) - taken
+    key = (mnemonic, condition, immediate)
+    split = BYTE_SPLITS.get(key)
+    if split is None:
+        taken = frozenset(value for value in range(256) if flags_taken(mnemonic, condition, value, immediate, 8))
+        split = BYTE_SPLITS[key] = (taken, frozenset(range(256)) - taken)
+    return split

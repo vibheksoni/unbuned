@@ -88,6 +88,7 @@ class Structurer(object):
         self.position = None
         self.copied = 0
         self.copy_depth = 0
+        self.too_large = set()
 
     def find_reachable(self):
         """
@@ -347,7 +348,9 @@ class Structurer(object):
         Structure a small tail again where an edge jumps to it.
 
         The copy is kept only when it prints as few statements, so a jump to
-        a large region stays a jump.
+        a large region stays a jump. A tail found too large under the same
+        loops is not tried again, since every later attempt would structure
+        the same blocks only to throw them away.
 
         Args:
             target (int): First block of the tail.
@@ -358,6 +361,9 @@ class Structurer(object):
             list: The tail's statements, or None when the copy is too large.
         """
         if self.copied >= COPY_BUDGET or self.copy_depth >= COPY_DEPTH:
+            return None
+        key = (target, loops)
+        if key in self.too_large:
             return None
         saved = self.emitted
         self.emitted = saved - tail
@@ -373,6 +379,7 @@ class Structurer(object):
             else:
                 self.emitted = saved | tail
         if cost > TAIL_STATEMENTS:
+            self.too_large.add(key)
             return None
         self.copied += cost
         return statements

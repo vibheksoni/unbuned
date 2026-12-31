@@ -96,6 +96,8 @@ OPERATION_KINDS = {
     'ValidateAnswerOfProxyTrap': 'get_through_proxy',
     'ValueAdd': 'binary_operation',
 }
+SUBTREE_CACHE = {}
+SUBTREE_CACHE_LIMIT = 1 << 16
 POLL_PREFIXES = (
     ('PollAtPrologue', 'poll_at_prologue'),
     ('PollBeforeEntering', 'poll_before_entering'),
@@ -103,29 +105,91 @@ POLL_PREFIXES = (
 )
 
 
-def find_all(value, predicate):
+def index_of(value):
     """
-    Collect every sub-value of a value that satisfies a predicate.
+    The tuples inside a value, grouped by the tags that recognizers search for.
+
+    Every tuple, the value included, is listed once under its first element
+    and once under its first element paired with its second element's tag:
+    the second element itself when it is a string, or that element's own
+    first element when it is a tuple. Lists keep the order in which a
+    depth-first walk first reaches the tuples, outermost first. The
+    recognizers search the same register values again and again while one
+    body is classified, and paths that agree build equal values of their
+    own, so the index is kept by value until the next body.
 
     Args:
         value (tuple): The value to search.
-        predicate (callable): Called with each tuple inside the value; True keeps it.
+
+    Returns:
+        dict: Tag, or (tag, second tag), to the tuples carrying it.
+    """
+    try:
+        index = SUBTREE_CACHE.get(value)
+    except TypeError:
+        return build_index(value)
+    if index is None:
+        index = build_index(value)
+        if len(SUBTREE_CACHE) >= SUBTREE_CACHE_LIMIT:
+            SUBTREE_CACHE.clear()
+        SUBTREE_CACHE[value] = index
+    return index
+
+
+def build_index(value):
+    """
+    Group the tuples inside a value by their tags, as `index_of` describes.
+
+    Args:
+        value (tuple): The value to search.
+
+    Returns:
+        dict: Tag, or (tag, second tag), to the tuples carrying it.
+    """
+    index = {}
+    if type(value) is tuple:
+        seen = set()
+        pending = [value]
+        pop = pending.pop
+        push = pending.append
+        mark = seen.add
+        while pending:
+            current = pop()
+            key = id(current)
+            if key in seen:
+                continue
+            mark(key)
+            if current:
+                head = current[0]
+                index.setdefault(head, []).append(current)
+                if len(current) > 1:
+                    second = current[1]
+                    if type(second) is str:
+                        index.setdefault((head, second), []).append(current)
+                    elif type(second) is tuple and second:
+                        index.setdefault((head, second[0]), []).append(current)
+            for part in current:
+                if type(part) is tuple and id(part) not in seen:
+                    push(part)
+    return index
+
+
+def find_all(value, tag, predicate=None):
+    """
+    Collect the sub-values of a value that carry a tag and satisfy a predicate.
+
+    Args:
+        value (tuple): The value to search.
+        tag (object): A first element, or a (first element, second tag) pair, as `index_of` groups them.
+        predicate (callable|None): Called with each tagged tuple; True keeps it. None keeps every one.
 
     Returns:
         list: The matching sub-values, outermost first.
     """
-    found = []
-    seen = set()
-    pending = [value]
-    while pending:
-        current = pending.pop()
-        if type(current) is not tuple or id(current) in seen:
-            continue
-        seen.add(id(current))
-        if predicate(current):
-            found.append(current)
-        pending.extend(part for part in current if type(part) is tuple and id(part) not in seen)
-    return found
+    tagged = index_of(value).get(tag, ())
+    if predicate is None:
+        return list(tagged)
+    return [node for node in tagged if predicate(node)]
 
 
 def is_cell_reference(value):
@@ -170,7 +234,7 @@ def string_constant(summary):
         for name, value in registers.items():
             if value is None or not is_cell_reference(value):
                 continue
-            loads = find_all(value[2], lambda node: node[0] == 'mem' and node[1][0] == 'instx')
+            loads = find_all(value[2], ('mem', 'instx'))
             for load in loads:
                 base = load[1]
                 if instance_table_name(summary, base) != STRING_CELL_TABLE or base[3] != STRING_CELL_SCALE:
@@ -248,7 +312,7 @@ def to_boolean(summary):
         for name, value in values_of(path).items():
             if value is None:
                 continue
-            ands = find_all(value, lambda node: node[0] == 'op' and node[1] == 'and')
+            ands = find_all(value, ('op', 'and'))
             for node in ands:
                 left, right = node[2], node[3]
                 if right == ('imm', TRUTHY_BIT) and unwrap(left)[0] == 'in':
@@ -274,7 +338,7 @@ def write_barrier(summary):
         if flags is None or flags[0] != 'cmp':
             continue
         for owner_side, threshold_side in ((flags[1], flags[2]), (flags[2], flags[1])):
-            owners = find_all(owner_side, lambda node: node[0] == 'mem' and node[1][0] == 'addr' and node[1][2] is None and node[2] == 1)
+            owners = find_all(owner_side, ('mem', 'addr'), lambda node: node[1][2] is None and node[2] == 1)
             for owner in owners:
                 address = owner[1]
                 if address[4] != CELL_STATE_OFFSET or address[1][0] != 'in':
@@ -298,7 +362,7 @@ def barrier_threshold_read(summary, value):
     Returns:
         bool: True when the value is the instance word named `barrierThreshold`.
     """
-    loads = find_all(value, lambda node: node[0] == 'mem' and node[1][0] == 'inst')
+    loads = find_all(value, ('mem', 'inst'))
     return any(summary.layout.member_of(load[1][1]) == BARRIER_THRESHOLD for load in loads)
 
 
@@ -323,7 +387,7 @@ def get_by_id(summary):
             if base is None or base[0] != 'in':
                 continue
             site = None
-            for load in find_all(value[1][2], lambda node: node[0] == 'mem' and node[1][0] == 'instx'):
+            for load in find_all(value[1][2], ('mem', 'instx')):
                 if load[1][2][0] == 'in':
                     site = load[1][2][1]
                     break
@@ -352,7 +416,7 @@ def box_number(summary):
         for name, value in values_of(path).items():
             if value is None:
                 continue
-            for node in find_all(value, lambda node: node[0] == 'op' and node[1] == 'or'):
+            for node in find_all(value, ('op', 'or')):
                 right = node[3]
                 if right[0] == 'mem' and right[1][0] == 'inst' and summary.layout.member_of(right[1][1]) == 'numberTag':
                     return LeafSemantics('box_number', {'number': 'xmm0'}, name, {'helper': 'BoxNumber'})
@@ -478,7 +542,7 @@ def table_index_input(summary):
         for value in values_of(path).values():
             if value is None:
                 continue
-            for load in find_all(value, lambda node: node[0] == 'mem' and node[1][0] == 'addr' and node[1][1] is not None and node[1][1][0] == 'mem'):
+            for load in find_all(value, ('mem', 'addr'), lambda node: node[1][1] is not None and node[1][1][0] == 'mem'):
                 table = load[1][1]
                 if table[1][0] != 'inst':
                     continue
@@ -537,6 +601,7 @@ def classify_summary(summary):
     Returns:
         LeafSemantics|None: The first recognized meaning, or None when no recognizer applies.
     """
+    SUBTREE_CACHE.clear()
     for recognizer in STRUCTURAL:
         found = recognizer(summary)
         if found is not None:

@@ -172,6 +172,7 @@ class UnitLifter(object):
         self.planned = {}
         self.planning = False
         self.stale = False
+        self.body = None
 
     def plan_joins(self):
         """
@@ -182,7 +183,9 @@ class UnitLifter(object):
         becomes a variable otherwise; loop headers use variables for every
         live register. A block lifted after the decisions of all the joins it
         flows into is kept for the structurer, which would lift it the same
-        way; the others are lifted again once every join is decided.
+        way. For the others only the writes into the joins are still open, so
+        their statements and state before those writes are kept, and the
+        structurer writes the joins once every join is decided.
         """
         order = self.order()
         place = {start: index for index, start in enumerate(order)}
@@ -191,8 +194,7 @@ class UnitLifter(object):
             if start in self.joins:
                 self.decide_join(start, place)
             result = self.lift_block(start)
-            if not self.stale:
-                self.planned[start] = result
+            self.planned[start] = self.body if self.stale else result
         self.planning = False
 
     def order(self):
@@ -233,7 +235,7 @@ class UnitLifter(object):
         complete = len(forward) == len(sources) and all(source in self.exit_states for source in forward)
         values = {}
         variables = set()
-        for register in self.live_in.get(start, ()):
+        for register in sorted(self.live_in.get(start, ())):
             if register not in TRACKED:
                 continue
             seen = [self.exit_states[source].get(register) for source in forward if source in self.exit_states]
@@ -418,7 +420,7 @@ class UnitLifter(object):
         variables = self.join_variables.get(start)
         if variables is None:
             variables = {register for register in self.live_in.get(start, ()) if register in TRACKED}
-        for register in variables:
+        for register in sorted(variables):
             state.set(register, Name(self.variable_of(register)))
         frames = [self.exit_states[source] for source in sources if source in self.exit_states]
         if frames:
@@ -466,7 +468,13 @@ class UnitLifter(object):
             tuple: (Block of statements, condition the taken branch needs or None, ending statement or None).
         """
         if not self.planning and start in self.planned:
-            return self.planned.pop(start)
+            planned = self.planned.pop(start)
+            if not isinstance(planned[0], str):
+                return planned
+            _, statements, condition, state = planned
+            state = state.copy()
+            self.exit_states[start] = state
+            return self.finish_block(start, state, Block(list(statements)), condition)
         block = self.flow.blocks[start]
         state = self.state_for(start)
         out = Block()
@@ -484,18 +492,36 @@ class UnitLifter(object):
                 elif kind == 'end':
                     ending = value
         self.exit_states[start] = state
-        if ending is None:
-            for successor in self.successors[start]:
-                if successor in self.joins:
-                    if successor not in self.join_variables:
-                        self.stale = True
-                    self.write_join(successor, state, out)
-            if block.kind == 'branch' and condition is not None and len(block.successors) == 1 and block.exit_target is not None:
-                exit_statement = self.leave(block.exit_target, state, out)
-                if exit_statement is not None:
-                    out.statements.append(self.guarded(condition, exit_statement))
-                condition = None
-        return out, condition, ending
+        if ending is not None:
+            return out, condition, ending
+        if self.planning and any(successor in self.joins and successor not in self.join_variables for successor in self.successors[start]):
+            self.stale = True
+            self.body = ('body', list(out.statements), condition, state.copy())
+        return self.finish_block(start, state, out, condition)
+
+    def finish_block(self, start, state, out, condition):
+        """
+        End a block that falls or branches on: write the joins it flows into and leave through its exit.
+
+        Args:
+            start (int): Block start.
+            state (MachineState): State after the block's instructions, updated in place.
+            out (Block): Statements of the block, extended in place.
+            condition (Node|None): The condition the taken branch needs.
+
+        Returns:
+            tuple: (Block of statements, condition the taken branch needs or None, None).
+        """
+        block = self.flow.blocks[start]
+        for successor in self.successors[start]:
+            if successor in self.joins:
+                self.write_join(successor, state, out)
+        if block.kind == 'branch' and condition is not None and len(block.successors) == 1 and block.exit_target is not None:
+            exit_statement = self.leave(block.exit_target, state, out)
+            if exit_statement is not None:
+                out.statements.append(self.guarded(condition, exit_statement))
+            condition = None
+        return out, condition, None
 
     def guarded(self, condition, statement):
         """

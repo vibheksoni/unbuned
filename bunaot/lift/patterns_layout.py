@@ -126,6 +126,7 @@ class InstanceMap(object):
         self.member_offsets = [offset for offset, _ in self.members]
         self.member_zone_end = self.members[-1][0] + 8 if self.members else 0
         self.regions = self._layout()
+        self.described = {}
         self.card_base = tables.cards_offset(sizes)
         self.statics_base = tables.statics_offset(sizes)
 
@@ -172,6 +173,25 @@ class InstanceMap(object):
 
         Args:
             displacement (int): Signed offset from the instance pointer, as the memory operand carries it.
+
+        Returns:
+            InstanceSlot: The kind of part, the element index, the name the image keeps and the details of the offset.
+        """
+        slot = self.described.get(displacement)
+        if slot is None:
+            slot = self.described[displacement] = self._describe(displacement)
+        return slot
+
+    def _describe(self, displacement):
+        """
+        Name an instance-relative offset the first time it is asked for.
+
+        Names of string cells and sites are read from the image's coded texts,
+        so each offset is named once and kept; callers copy the details before
+        changing them.
+
+        Args:
+            displacement (int): Signed offset from the instance pointer.
 
         Returns:
             InstanceSlot: The kind of part, the element index, the name the image keeps and the details of the offset.

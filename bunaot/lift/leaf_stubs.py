@@ -78,8 +78,10 @@ class LeafStubs(object):
         self.stub_map = stub_map
         self.layout = InstanceLayout(image)
         self.walker = Walker(code, stub_map.end_of_shared_code)
+        self.walker.decoded = stub_map.decoded
         self.cache = {}
         self.bodies = {}
+        self.summaries = {}
 
     def classify(self, offset):
         """
@@ -113,7 +115,7 @@ class LeafStubs(object):
         prologue = read_prologue(self.walker, offset)
         if prologue.is_move_then and depth < MAX_MOVE_DEPTH:
             return self.move_then(prologue, depth)
-        meaning = classify_summary(BodySummary(self.walker, self.layout, offset))
+        meaning = classify_summary(BodySummary(self.walker, self.layout, offset, 0, self.summaries))
         self.bodies[offset] = meaning
         return meaning
 
