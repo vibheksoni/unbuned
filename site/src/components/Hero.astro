@@ -10,7 +10,7 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
 <section class="hero" id="top">
   <div class="wrap">
     <div class="intro">
-      <img class="mark" src={`${base}logo.png`} alt="The unbuned logo, a knife cutting open a bun full of code" width="256" height="200" loading="eager" />
+      <img class="mark" src={`${base}mark.png`} alt="The unbuned logo, a knife cutting open a bun full of code" width="440" height="440" loading="eager" />
       <div class="words">
         <h1>{tagline}</h1>
         <p class="lede">{hero.lede}</p>
@@ -53,12 +53,11 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
 
   .mark {
     flex: none;
-    width: 220px;
-    height: 172px;
-    object-fit: cover;
+    width: 200px;
+    height: 200px;
     border: 1px solid var(--border-hover);
     border-radius: var(--radius);
-    background: #000;
+    background: #0c0c0f;
   }
 
   .words {
@@ -130,8 +129,8 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
     }
 
     .mark {
-      width: 150px;
-      height: 117px;
+      width: 140px;
+      height: 140px;
     }
 
     .facts {
